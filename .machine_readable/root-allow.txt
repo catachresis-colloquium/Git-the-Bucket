@@ -69,6 +69,7 @@ session/                   # dispatch.sh, custom-checks.k9.ncl, local-hooks.sh
 tests/
 
 # ─── Optional: capability-gated or template-only ─────────────────────────────
+?.git-private-farm/          # private scanner & GitBot configuration (never committed)
 ?src/                      # source tree; optional for non-code/specification/governance repositories (issue #233, e.g. standards)
 ?archetypes/               # template-only variation seam (ADR-0003); `just repo-init` removes it from minted repos
 ?.devcontainer/            # VS Code dev container spec; present only where the container capability is declared

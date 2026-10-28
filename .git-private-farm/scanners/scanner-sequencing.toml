@@ -1,0 +1,61 @@
+# SPDX-License-Identifier: MPL-2.0
+# Scanner execution sequencing and result combination.
+#
+# Defines the order in which scanners execute in the static-analysis-gate
+# and how their results are combined into the unified-findings artifact
+# consumed by the gitbot-fleet report-backs and fork-governance verdict grid.
+
+[[scanner]]
+name = "panic-attack"
+job = "panic-attack-assail"
+order = 1
+artifact_name = "panic-attack-findings"
+finding_key = "weak_points"
+severity_field = "severity"
+critical_threshold = 0
+
+[[scanner]]
+name = "pons-asinorum"
+job = "panic-attack-assail"
+order = 2
+artifact_name = "pons-report"
+finding_key = "findings"
+severity_field = "severity"
+critical_threshold = 0
+
+[[scanner]]
+name = "hypatia"
+job = "hypatia-scan"
+order = 3
+artifact_name = "hypatia-findings"
+finding_key = ""  # top-level array
+severity_field = "severity"
+critical_threshold = 0
+
+[[scanner]]
+name = "patch-bridge"
+job = "patch-bridge-triage"
+order = 4
+artifact_name = "bridge-report"
+finding_key = "cves"
+severity_field = "severity"
+critical_threshold = 0
+
+# ── Combination rules ────────────────────────────────────────────────────
+
+[combination]
+# How findings from multiple scanners are combined into unified-findings.json
+dedupe_by_path_and_message = true
+preserve_scanner_attribution = true  # add "scanner" field to each finding
+sort_by_severity = true
+sort_within_severity_by_path = true
+
+# ── Gate thresholds ──────────────────────────────────────────────────────
+
+[gate]
+# If any scanner reports findings at or above this severity, the gate fails
+fail_severity = "critical"
+
+# If true, the unified findings are always deposited even if some scanners
+# failed (deposit before gate evaluation)
+deposit_always = true

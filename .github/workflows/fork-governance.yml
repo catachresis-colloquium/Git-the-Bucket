@@ -223,9 +223,52 @@ jobs:
           if-no-files-found: error
           retention-days: 90
 
+  # Scanner findings: download the unified-findings artifact from the most
+  # recent static-analysis-gate run for this commit, so the fork governance
+  # verdict grid shows Hypatia, panic-attack, pons-asinorum, and patch-bridge
+  # results alongside DEED and K9.
+  scanners:
+    name: Scanner findings
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - name: Find the static-analysis-gate run for this commit
+        id: find-run
+        run: |
+          set -euo pipefail
+          # List workflow runs for static-analysis-gate on this commit SHA
+          RUNS=$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/static-analysis-gate.yml/runs" \
+            --jq '.workflow_runs[] | select(.head_sha == "'${GITHUB_SHA}'") | {id, status, conclusion, created_at} | @json')
+          if [ -z "$RUNS" ]; then
+            echo "run_id=" >> "$GITHUB_OUTPUT"
+            echo "no static-analysis-gate run found for commit ${GITHUB_SHA:0:7}" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          # Pick the most recent run
+          LATEST=$(printf '%s\n' "$RUNS" | jq -s 'max_by(.created_at)')
+          RUN_ID=$(printf '%s' "$LATEST" | jq -r '.id')
+          RUN_STATUS=$(printf '%s' "$LATEST" | jq -r '.status')
+          RUN_CONCLUSION=$(printf '%s' "$LATEST" | jq -r '.conclusion')
+          echo "run_id=$RUN_ID" >> "$GITHUB_OUTPUT"
+          echo "run_status=$RUN_STATUS" >> "$GITHUB_OUTPUT"
+          echo "run_conclusion=$RUN_CONCLUSION" >> "$GITHUB_OUTPUT"
+          echo "Found static-analysis-gate run ${RUN_ID} (status=${RUN_STATUS}, conclusion=${RUN_CONCLUSION})" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Download unified findings
+        if: steps.find-run.outputs.run_id != ''
+        continue-on-error: true
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: unified-findings
+          run-id: ${{ steps.find-run.outputs.run_id }}
+          path: scanner-findings
+
   verdict:
     name: Fork governance verdict
-    needs: [deed, k9, fleet]
+    needs: [deed, k9, fleet, scanners]
     if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -235,6 +278,7 @@ jobs:
       DEED_RESULT: ${{ needs.deed.result }}
       K9_RESULT: ${{ needs.k9.result }}
       FLEET_RESULT: ${{ needs.fleet.result }}
+      SCANNERS_RESULT: ${{ needs.scanners.result }}
     steps:
       - name: Download the fleet report-backs
         continue-on-error: true
@@ -242,6 +286,13 @@ jobs:
         with:
           name: fleet-report-backs
           path: report-backs
+
+      - name: Download scanner findings (if available)
+        continue-on-error: true
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: unified-findings
+          path: scanner-findings
 
       - name: Render fork governance summary
         run: |
@@ -254,6 +305,7 @@ jobs:
             echo "| DEED syntax | \`${DEED_RESULT}\` |"
             echo "| K9-DEED conformance (L0–L2) | \`${K9_RESULT}\` |"
             echo "| Fleet report-backs (producer, not a lane) | \`${FLEET_RESULT}\` |"
+            echo "| Scanner findings (Hypatia, panic-attack, pons-asinorum, patch-bridge) | \`${SCANNERS_RESULT}\` |"
             echo ""
             echo "### gitbot-fleet report-backs on this head"
             echo ""
@@ -265,6 +317,29 @@ jobs:
               done
             else
               echo "_No report-back artifact reached this job (fleet job: ${FLEET_RESULT}); every enrolled member renders orange in the grid._"
+            fi
+            echo ""
+            echo "### Scanner findings (from static-analysis-gate unified deposit)"
+            echo ""
+            if [ -f scanner-findings/unified-findings.json ]; then
+              TOTAL=$(jq '.findings | length // 0' scanner-findings/unified-findings.json)
+              CRITICAL=$(jq '[.findings[] | select(.severity == "critical")] | length // 0' scanner-findings/unified-findings.json)
+              HIGH=$(jq '[.findings[] | select(.severity == "high")] | length // 0' scanner-findings/unified-findings.json)
+              MEDIUM=$(jq '[.findings[] | select(.severity == "medium" or .severity == "warn")] | length // 0' scanner-findings/unified-findings.json)
+              LOW=$(jq '[.findings[] | select(.severity == "low")] | length // 0' scanner-findings/unified-findings.json)
+              echo "| Scanner | Findings | Critical | High | Medium | Low |"
+              echo "|---------|----------|----------|------|--------|-----|"
+              # Per-scanner breakdown
+              PA_COUNT=$(jq '[.findings[] | select(.scanner == "panic-attack")] | length // 0' scanner-findings/unified-findings.json)
+              HYP_COUNT=$(jq '[.findings[] | select(.scanner == "hypatia")] | length // 0' scanner-findings/unified-findings.json)
+              echo "| panic-attack | ${PA_COUNT} | — | — | — | — |"
+              echo "| hypatia | ${HYP_COUNT} | — | — | — | — |"
+              echo "| pons-asinorum | — | — | — | — | — |"
+              echo "| patch-bridge | — | — | — | — | — |"
+              echo ""
+              echo "Total findings: ${TOTAL} (critical=${CRITICAL}, high=${HIGH}, medium=${MEDIUM}, low=${LOW})"
+            else
+              echo "_No unified-findings artifact reached this job (scanners job: ${SCANNERS_RESULT}); scanner rows render orange in the grid._"
             fi
           } >> "$GITHUB_STEP_SUMMARY"
           if [ "$DEED_RESULT" != "success" ] || [ "$K9_RESULT" != "success" ]; then

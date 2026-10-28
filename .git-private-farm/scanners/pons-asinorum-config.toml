@@ -1,0 +1,37 @@
+# SPDX-License-Identifier: MPL-2.0
+# Pons-asinorum deep recon configuration.
+#
+# These settings control the pons-asinorum scanner that runs in the
+# static-analysis-gate.yml `panic-attack-assail` job.
+
+[scanner]
+name = "pons-asinorum"
+version_pin = "51b8920f541782ceb9465ea3f0d33c96104fc1fb"
+binary = "pons"
+enabled = true
+
+[scan]
+scope = "."
+output_format = "json"
+
+# Evidence class handling: findings with evidence == "SPECULATIVE" are
+# excluded from ERROR counts
+exclude_speculative_from_errors = true
+
+# Severity mapping for gate evaluation
+fail_on_error = true
+fail_on_warn = false
+fail_on_info = false
+
+# Report output path (relative to repo root)
+report_path = "pons-report.json"
+
+# ── Integration with fork governance ─────────────────────────────────────
+
+# When true, pons-asinorum findings are deposited to the unified-findings
+# artifact for consumption by the gitbot-fleet report-backs and the
+# fork-governance verdict grid.
+deposit_to_unified = true
+
+# The fleet reporter name used in the fork governance grid
+fleet_reporter = "ponsbot"
