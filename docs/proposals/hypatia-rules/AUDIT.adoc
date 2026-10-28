@@ -1,0 +1,169 @@
+// SPDX-License-Identifier: CC-BY-SA-4.0
+// Copyright (c) 2026 Jonathan D.A. Jewell (catachresis-colloquium) <j.d.a.jewell@open.ac.uk>
+= Fork governance: the four surfaces behind the grid
+:toc: left
+:toclevels: 3
+:icons: font
+
+Companion to `RULE-IDENTITY.adoc`. That document fixes what a rule *is*; this
+one records what was measured on the other three surfaces the verdict grid
+touches — the squabbler, the neural/ER layer, and the gitbot fleet — plus the
+one surface this token cannot see at all.
+
+Every number below was measured, and each names the command that reproduces it.
+
+== 1. The verdict line
+
+Fixed. `scripts/fork-governance-render.sh` mapped job `failure` to `red`
+unconditionally, then appended the advisory figure computed independently, so
+one physical line carried a conformance word ("failing") with a findings number
+("0 critical, 0 high"). Patch: `../fork-governance/001-renderer-job-is-not-a-finding.patch`.
+
+Two things the diagnosis turned up that are worth keeping:
+
+* `scripts/lib/verdict-grid.jq` in the standards repo already had the right
+  vocabulary — `state_label` says `red: "🔴 high"`, `orange: "🟠 indeterminate"`,
+  `green: "🟢 clean"`. The jq table was right; the shell renderer beside it was
+  wrong. One grid, two vocabularies, and the grid was the one anyone read.
+* The lane state was already "the worst *gating* row", so the renderer had the
+  gating answer in hand and printed the advisory one instead. The gating figure
+  (`--hypatia-gating`) now appears beside the verdict, which is the data the
+  question "failing at what?" needs.
+
+Residual: the renderer's words are now family-correct but not yet *identical* to
+`state_label`'s (it says `high findings` where the jq says `high`). Two
+vocabularies for one state is the defect class this work exists to remove, so
+the follow-up should make the renderer read the same table rather than carry a
+parallel one.
+
+== 2. cicd-squabbler
+
+Measured on this repository's own pull request:
+
+----
+2 x check
+2 x 🔴 GATE: Empty-linter (invisible characters)
+2 x 🟡 CHECK: Groove manifest check
+Validate eclexiaiser manifest  +  🟡 CHECK: Validate eclexiaiser manifest
+----
+
+Four collisions, two causes:
+
+* `dogfood-gate.yml` re-declared three lanes that have their own workflows on
+  the same triggers. Fixed here: the standalone workflows are the producers,
+  `dogfood-summary` no longer waits on the copies.
+* `guix-policy.yml` and `security-policy.yml` both called their job `check`.
+  Fixed here: `guix-policy` / `security-policy`.
+
+The squabbler itself could not have caught either. At runtime it inspects the
+check runs that arrive, and a duplicate name arrives looking like *one lane
+reporting twice* — the ambiguity is in the name, which the runtime never
+examines. So the rule belongs in YAML analysis, and this repository now carries
+it: `scripts/check-unique-job-names.sh`, 14 Silence + Firing controls, wired
+beside `check-required-contexts.sh` (which proves a name is producible; this one
+proves only one lane produces it).
+
+Upstream, the same check belongs in the squabbler's static rule set, where it
+would reach every repository rather than this one.
+
+== 3. The neural / ER layer
+
+`hyperpolymath/hypatia` at `adb2f41`:
+
+[cols="2,3",options="header"]
+|===
+|Path |What it is
+
+|`lib/neural/`
+|15 modules — blackboard, coordinator, graph-of-trust, mixture-of-experts,
+graph neural network, radial network, liquid state machine, VAE, sequence
+model, training pipeline, prover recommender, rebalancer, echo state network,
+persistence.
+
+|`lib/{confidence_annealing,cross_repo_learning,learning_scheduler,
+pattern_analyzer,outcome_tracker}.ex`
+|The learning loop around it: confidence annealing, cross-repo transfer, a
+scheduler, outcome credit.
+
+|`lib/{scorecard_ingestor,scorecard_reconciler}.ex`
+|OpenSSF ingest and reconciliation — the source of the `SC-###` IDs that
+collide with `supply_chain.ex`.
+|===
+
+Two findings that bear directly on the grid:
+
+. **`gating` is not a Hypatia concept.** No module in `lib/` emits a reporter
+  with a `gating` flag: the grid assigns it (`verdict-grid.jq` default
+  `id == "hypatia"`), and an enrolment manifest may override it. That is the
+  right place for it — a reporter does not get to decide whether it grades —
+  but it means "not grading" can never be inferred from a lane's own output and
+  must be stated in the comment, which is what `advisory: … (not grading)` does.
+. **`--advisory` means something else.** `HYPATIA_ADVISORY` / `--advisory` in
+  `lib/hypatia/cli.ex` is a *severity threshold* ("also report advisory findings
+  below it"); the reusable's `advisory` output is "the worst state among rows
+  that do not grade". One word, two meanings, one of them an environment
+  variable that can be set in CI. Renaming the CLI flag (or the output) is a
+  one-line change in each and worth doing before either grows.
+
+An ER configuration review proper (which experts are gated to which domain, how
+confidence annealing feeds the mixture-of-experts weights) needs the meaning of
+"ER" pinned down: "entity resolution", "engineering rules" and
+"expectation/retrieval" all read plausibly here, and they point at different
+modules. That question is outstanding.
+
+== 4. The gitbot fleet
+
+`hyperpolymath/gitbot-fleet` at its clone tip — 11 bots under `bots/`:
+
+[cols="1,1,2",options="header"]
+|===
+|Bot |Rule IDs emitted |Note
+
+|`panicbot` |25 (`PA000`–`PA025`) |The **third** claimant of `PA###`
+|`finishingbot` |`CLM-001`… |Canonical shape
+|`glambot` |`ACC-###`, `GS-001` |`GS-001` shares a prefix with `gsbot`, which emits no IDs
+|`rhodibot` |`RSR-001` |Canonical shape
+|`accessibilitybot`, `cipherbot`, `echidnabot`, `gsbot`, `seambot`,
+`sustainabot`, `the-hotchocolabot` |none |7 of 11
+|===
+
+The consequence for the grid is structural, not cosmetic: **a row can only be
+as informative as the ID it cites.** A bot that emits no rule ID produces
+findings the grid can count but not name, so its row can only ever read
+green / orange / grey. Seven of eleven fleet rows are in that state.
+
+`PA###` is now three-way: `lib/pattern_registry.ex` (patterns, `PA001`–`PA046`),
+`lib/rules/pr_automerge.ex` (rules, documented `PA001`–`PA006`, emitted never)
+and `panicbot` (**rules, emitted `PA000`–`PA025`**). Two live emitters means the
+pattern namespace is the one that must move: `PAT###`, first, on its own.
+`RULE-IDENTITY.adoc` had this queued as a two-way tie between documentation and
+a lookup table; the fleet makes it a live collision.
+
+Severity mapping, confirmed against `shared-context/src/finding.rs`:
+`Error | Warning | Info | Suggestion` normalise to `high | medium | info | info`
+in the grid. So **any fleet `error` becomes a grid `high`** — deliberate and
+correct for "error means this blocks release", but it means a bot's choice
+between `Error` and `Warning` silently decides whether a finding can go red.
+That choice must be documented per bot, not left to taste; it is the single
+highest-leverage line in any adapter.
+
+== 5. `.git-private-farm`
+
+Not visible to this token: `hyperpolymath/.git-private-farm` returns 404, it is
+not among the repositories this installation can list, and no clone on hand
+references it. Nothing above should be read as a statement about its contents.
+What is needed is the owner/path (or confirmation that it is a local
+dot-directory rather than a repository) before any audit of it can be honest.
+
+== What is left, in order
+
+. Land the renderer patch in `metadatastician/standards` (it is ready: 40
+  renderer tests green) and move this repository's pin to it.
+. `RULE-ID-ALIAS` → `RULE-ID-GRAMMAR` → `RULE-ID-UNIQUE` in Hypatia; the
+  registry and gate are written and green.
+. `PA###` → `PAT###` in `pattern_registry.ex` (now urgent: `panicbot` emits).
+. `SC-###` split (`OSSF-###` in the ingestor), then close the waiver and flip
+  the gate to `--strict`.
+. Name the vocabulary once: `state_label` in the jq table, the renderer, and
+  the workflow comment must not each have their own words for the same state.
+. Document, per bot, when a finding is `error` rather than `warning`.
