@@ -1,8 +1,8 @@
-module {{PROJECT_NAME}}
+module GitTheBucket
 
-# {{PROJECT_NAME}} — {{PROJECT_DESCRIPTION}}
+# GitTheBucket — A cooperative, gamified moderation and containment layer for a Git forge
 #
-# Forged from the hyperpolymath julia-library archetype ({{CURRENT_YEAR}}).
+# Forged from the hyperpolymath julia-library archetype (2026).
 # Provenance: the repo deed's (provenance) clause, written at mint.
 #
 # The public API is whatever is `export`ed below; Aqua's exports/ambiguity
@@ -12,4 +12,4 @@ module {{PROJECT_NAME}}
 
 # --- implementation ------------------------------------------------------
 
-end # module {{PROJECT_NAME}}
+end # module GitTheBucket

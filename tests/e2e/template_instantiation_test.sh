@@ -155,8 +155,8 @@ log_pass "Invalid Guix package slug rejected before instantiation"
 
 # Substitution is `just repo-init`'s job. This test MUST drive the real recipe:
 # a second, hand-rolled replacement list here would be a mock that silently
-# diverges from init.just (it did — it carried {{REPO_DESCRIPTION}} and
-# {{PRIMARY_LANGUAGE}}, tokens init has never defined), so the test passed
+# diverges from init.just (it did — it carried A cooperative, gamified moderation and containment layer for a Git forge and
+# Elixir, tokens init has never defined), so the test passed
 # while real instantiation leaked placeholders into every new repo.
 if ! command -v just >/dev/null 2>&1; then
     log_error "just is not installed — cannot exercise the real init recipe"

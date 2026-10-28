@@ -14,7 +14,33 @@ concurrency:
 permissions:
   contents: read
 jobs:
+  # Code scanning is a PUBLIC-repository feature on GitHub. On a private
+  # repository the analysis publishes by uploading SARIF, and that upload is
+  # refused with "Advanced Security must be enabled for this repository to use
+  # code scanning" — so this workflow was red on every private mint for a
+  # reason that has nothing to do with the code. A minted repository is private
+  # by default (.github/settings.yml), so the default has to be the working
+  # path. The skip is loud rather than silent: the job below says why.
+  code-scanning-unavailable:
+    name: Code scanning unavailable on this repository
+    if: ${{ !(github.event.repository.private == false || vars.CODE_SCANNING_ENABLED == 'true') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - name: Say why, rather than skipping in silence
+        run: |
+          echo "::warning title=CodeQL skipped::This is a private repository without GitHub Advanced Security, so CodeQL cannot publish. Enable Advanced Security, then set the repository variable CODE_SCANNING_ENABLED=true."
+          {
+            echo "### CodeQL: not run"
+            echo ""
+            echo "Code scanning on a private repository requires GitHub Advanced Security."
+            echo "Set the repository variable `CODE_SCANNING_ENABLED=true` once it is enabled."
+          } >> "$GITHUB_STEP_SUMMARY"
+
   analyze:
+    if: ${{ github.event.repository.private == false || vars.CODE_SCANNING_ENABLED == 'true' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:

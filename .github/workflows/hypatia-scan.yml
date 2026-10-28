@@ -102,11 +102,26 @@ jobs:
           } >> "$GITHUB_OUTPUT"
 
       - name: Upload Hypatia SARIF to GitHub Code Scanning
-        if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+        if: |
+          (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+          && (github.event.repository.private == false || vars.CODE_SCANNING_ENABLED == 'true')
         uses: github/codeql-action/upload-sarif@9b3254085494b55a0f7c4c2b3d2d52cc712ce370 # v4.39.1
         with:
           sarif_file: hypatia.sarif
           category: hypatia
+
+      - name: Keep the SARIF when code scanning is unavailable
+        if: |
+          (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+          && !(github.event.repository.private == false || vars.CODE_SCANNING_ENABLED == 'true')
+        run: |
+          echo "SARIF retained locally — code scanning unavailable on this private repository."
+          {
+            echo "### Hypatia: SARIF retained (not published)"
+            echo ""
+            echo "Code scanning on a private repository requires GitHub Advanced Security."
+            echo "Set the repository variable `CODE_SCANNING_ENABLED=true` once it is enabled."
+          } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Enforce zero critical Hypatia findings
         env:
