@@ -41,6 +41,10 @@ predecessors did.
 | yes
 | -
 
+| `.git-private-farm/`
+| optional
+| private scanner & GitBot configuration (never committed)
+
 | `.gitattributes`
 | yes
 | -
