@@ -1,0 +1,89 @@
+// SPDX-License-Identifier: CC-BY-SA-4.0
+// Copyright (c) 2026 Jonathan D.A. Jewell <j.d.a.jewell@open.ac.uk>
+// SPDX-FileCopyrightText: 2026 Jonathan D.A. Jewell (hyperpolymath)
+
+= GitTheBucket - Roadmap
+
+The journal of the project: milestones, blockers, and next actions. Phase and
+maturity are recorded in the repo deed; this file tracks the delivery
+journal.
+
+== Milestones
+
+[cols="5,1",options="header"]
+|===
+| Milestone | Done
+
+| Phase 0: Repo scaffolding (docs, Ecto + SQLite, mix project) | 0%
+| Phase 1: Ethical load-bearing wall (StewardScore + BucketBar) | 0%
+| Phase 2: Consensus and containment (ScoreEngine, Sandbox.Manager, Forge.Gate) | 0%
+| Phase 3: War Room LiveView (radar, tag/spare, advocate gate, role badges) | 0%
+| Phase 4: Range cabinet (static JS Canvas widget, absorb_vote only) | 0%
+| Phase 5: Leaderboards and achievements (Active Duty vs Simulator) | 0%
+|===
+
+== Phase 0: Repo scaffolding
+
+- [ ] Create mix project (`git_the_bucket`) with Ecto + SQLite (`sqlitex`)
+- [ ] Add migrations: `steward_events`, `bucket_bar_state`, `audit_log`
+- [ ] Write README.adoc, EXPLAINME.adoc, ARCHITECTURE.adoc, GOVERNANCE.adoc
+- [ ] Configure CI to run `mix test` and `mix credo`
+
+== Phase 1: Ethical load-bearing wall
+
+- [ ] `GitTheBucket.Game.StewardScore` — pure scoring functions
+- [ ] `GitTheBucket.Game.BucketBar` — shared integrity bar + circuit breaker
+- [ ] ExUnit tests: volume does not win; dissent-on-smear wins; sandbox tags
+  do not increment live steward
+- [ ] ExUnit tests: contributor-veto false positive drops the bar; 10k Range
+  kills do not
+
+== Phase 2: Consensus and containment
+
+- [ ] `GitTheBucket.Gamification.ScoreEngine` — bounded GenServer, real vs
+  simulated scoring
+- [ ] `GitTheBucket.Sandbox.Manager` — `check_and_simulate/3`, real vs
+  simulated routing, 72 clean-hour threshold
+- [ ] `GitTheBucket.Forge.Gate` — commit hook, only forge write path
+- [ ] Edge adapter boundary: Zig unified-api-adapter via Port / localhost
+  HTTP (no NIFs in core)
+
+== Phase 3: War Room LiveView
+
+- [ ] `GitTheBucket.WarRoom.Action` — server-enforced commander_id, quorum,
+  advocate gate
+- [ ] `GitTheBucket.WarRoom.Live.DashboardLive` — radar blip stream, tag /
+  spare buttons, role badge from session
+- [ ] Compound-factor blip rendering; contributor-veto “city” sprite fizzle
+- [ ] Public topic paints “shot accepted”; ops topic gets the truth
+
+== Phase 4: Range cabinet
+
+- [ ] Static JS / HTML5 Canvas widget (Invaders/Arkanoid look)
+- [ ] Only calls `Sandbox.Router.absorb_vote/2`
+- [ ] No handle_event that can propose; zero real forge effect
+- [ ] Visually distinct “BLANK” watermark / font so Range scores cannot be
+  screenshotted as live prestige
+
+== Phase 5: Leaderboards and achievements
+
+- [ ] `GitTheBucket.Gamification.Leaderboard` — Active Duty vs Simulator
+- [ ] `GitTheBucket.Gamification.Achievements` — precision, rehab, low drift
+- [ ] Team F1 for the week, or nothing; no daily streaks, no battle pass
+
+== Blockers
+
+* None recorded yet.
+
+== Next actions
+
+* Create the mix project and Ecto + SQLite repo.
+* Write `StewardScore` and `BucketBar` with ExUnit tests (the ethical
+  load-bearing wall).
+* Define the `steward_events` schema and migration.
+
+== Ecosystem
+
+Part of the hyperpolymath estate. Related repos: the estate standards,
+Idris2/Zig ABI/FFI seam (existing scaffold), and the unified-api-adapter
+(edge-only, port-boundary).

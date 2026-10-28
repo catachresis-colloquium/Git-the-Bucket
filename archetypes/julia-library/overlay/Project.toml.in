@@ -1,7 +1,7 @@
-# minted by: just repo-init julia-library ({{CURRENT_YEAR}})
-# owner: {{OWNER}}
+# minted by: just repo-init julia-library (2026)
+# owner: catachresis-colloquium
 #
-# uuid = "{{PACKAGE_UUID}}" is MINTED at mint as UUIDv8 profile C over the
+# uuid = "00000000-0000-0000-0000-000000000000" is MINTED at mint as UUIDv8 profile C over the
 # registered domain julia-package-identity, preimage
 # github.com/<owner>/<name> (see repo-init's julia-library rule; the strict
 # UUIDv8 gate rejects the v5 mint per ADR-008 D320). Profile C is
@@ -10,10 +10,10 @@
 # with standards' uuid-v8.js on the operator machine) it is UNASSIGNED and
 # Pkg refuses to load the package until the owner assigns one.
 
-name = "{{PROJECT_NAME}}"
-uuid = "{{PACKAGE_UUID}}"
-description = "{{PROJECT_DESCRIPTION}}"
-authors = ["{{AUTHOR}} <{{AUTHOR_EMAIL}}"]
+name = "GitTheBucket"
+uuid = "00000000-0000-0000-0000-000000000000"
+description = "A cooperative, gamified moderation and containment layer for a Git forge"
+authors = ["Jonathan D.A. Jewell <j.d.a.jewell@open.ac.uk"]
 license = "MPL-2.0"
 version = "0.1.0"
 

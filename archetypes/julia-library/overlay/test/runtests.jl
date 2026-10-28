@@ -1,4 +1,4 @@
-# {{PROJECT_NAME}} — test entry point (julia-library archetype)
+# GitTheBucket — test entry point (julia-library archetype)
 #
 # Two suites, in this order:
 #   1. Aqua package-shape gate — runs FIRST: a package that does not load
@@ -10,14 +10,14 @@
 #      but NOT sufficient — record that in docs/status/ROADMAP.adoc (smoke-only suite).
 
 using Test
-using {{PROJECT_NAME}}
+using GitTheBucket
 
-@testset "{{PROJECT_NAME}} — Aqua package shape" begin
+@testset "GitTheBucket — Aqua package shape" begin
     using Aqua
-    Aqua.test_all({{PROJECT_NAME}})
+    Aqua.test_all(GitTheBucket)
 end
 
-@testset "{{PROJECT_NAME}} — behaviour" begin
+@testset "GitTheBucket — behaviour" begin
     # NOTE: no `continue`/`break` inside a `for` inside @testset — Test's
     # loop-form detection re-parses the loop body at top level, where
     # `continue` is a ParseError. Filter with a guarded call instead.

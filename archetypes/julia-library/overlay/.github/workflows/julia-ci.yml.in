@@ -1,6 +1,6 @@
 # This workflow is managed by gh actions-lock.
 # SPDX-License-Identifier: MPL-2.0
-# {{PROJECT_NAME}} — Julia CI (julia-library archetype)
+# GitTheBucket — Julia CI (julia-library archetype)
 #
 # Pin posture (estate ruling R2, 2026-09-02; D38/D39 resolution 2026-09-19):
 # symbolic refs here, pinned by .github/workflows/actions.lock (same dir).
@@ -75,14 +75,14 @@ jobs:
             Pkg.activate(mktempdir())
             Pkg.develop(path=".")
             Pkg.add(Pkg.PackageSpec(name="JET", version="0.12"))
-            using {{PROJECT_NAME}}, JET
+            using GitTheBucket, JET
 
             if !hasmethod(JET.test_package, (Module,))
                 error("JET ", pkgversion(JET), " has no test_package(::Module) — " *
                       "the julia-library overlay pins an API that no longer exists.")
             end
 
-            JET.test_package({{PROJECT_NAME}})'
+            JET.test_package(GitTheBucket)'
 
   test:
     name: Test (Test + Aqua)
