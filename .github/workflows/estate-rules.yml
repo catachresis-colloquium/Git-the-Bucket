@@ -246,3 +246,11 @@ jobs:
           set -euo pipefail
           bash tests/workflows/squabble_gate_test.sh
           bash scripts/check-required-contexts.sh .
+      # The context gate above proves a required name is *producible*; it cannot
+      # see that two workflows produce it. That is the duplicate-name class the
+      # squabbler cannot catch at runtime either, so it is checked here.
+      - name: One job, one name (controls, then the workflows)
+        run: |
+          set -euo pipefail
+          bash tests/workflows/unique_job_names_test.sh
+          bash scripts/check-unique-job-names.sh .

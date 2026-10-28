@@ -156,6 +156,8 @@ require_file tests/workflows/prune_branches_test.sh && \
 # proves it stays quiet when it should.
 require_file docs/proposals/hypatia-rules/test-check-rule-ids.sh && \
   run_lane "Rule-ID registry Silence + Firing self-tests" bash docs/proposals/hypatia-rules/test-check-rule-ids.sh
+require_file tests/workflows/unique_job_names_test.sh && \
+  run_lane "Unique job names Silence + Firing self-tests" bash tests/workflows/unique_job_names_test.sh
 require_file www/tests/run-all.sh && \
   run_lane "Site & .well-known boundary + planted controls" bash www/tests/run-all.sh
 
