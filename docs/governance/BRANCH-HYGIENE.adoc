@@ -84,27 +84,84 @@ command above. Checking is cheap:
 gh api repos/<owner>/<repo> --jq .delete_branch_on_merge
 ----
 
-== Source 3 — `governance-badges` (machine-owned; leave it alone)
+== Source 3 — `governance-badges` (machine-owned, and now opt-in)
 
-`governance-badges` is not a work branch and is not a symptom of anything. It
-holds one file, `badges/k9.json`, which `.github/workflows/dogfood-gate.yml`
-publishes on every push to `main` so that the README badge can read it through
-the shields.io endpoint. See `.github/workflows/README.adoc`.
+`governance-badges` is not a work branch. It holds one file, `badges/k9.json`,
+which the `badges` job in `.github/workflows/dogfood-gate.yml` publishes on a
+push to `main` so that a README badge can render the K9 verdict through the
+shields.io endpoint. It will always carry a commit the default branch does not,
+so GitHub always offers it a *Compare & pull request* banner. There is no pull
+request to open: the branch is written by the workflow and never merged.
 
-It will always have a commit that `main` does not, so it will always be offered
-a *Compare & pull request* banner. There is no pull request to open: the
-branch is rewritten by the workflow, never merged.
+Until this change the job had no switch, so it created that branch in **every**
+repository that pushed to `main` — every newly minted one included — and there
+was no way to stop it other than editing the workflow, which the next mint then
+reproduced. That is the "why can I not stop this happening again" answer:
 
-It is exempt from `scripts/prune-branches.sh` for that reason. Deleting it is
-harmless (the next push to `main` recreates it) but also pointless. The one
-thing worth knowing: if it was *copied* into a new repository by source 1, the
-copy carries the template's badge history and the template's verdict — the
-workflow replaces it on the new repository's first push to `main`. Until then
-the badge is about the template, not about this repository.
+* it is a workflow job, not a repository setting, so there was nothing to toggle;
+* `delete_branch_on_merge` cannot touch it — that setting deletes *pull request
+  head branches*, and this branch has no pull request;
+* the branch rulesets do not require it either (`branch-floor.json` targets
+  `~DEFAULT_BRANCH` only), so nothing recreates it behind your back — the
+  workflow does, on your next push to `main`;
+* deleting the branch in one repository says nothing to the template, which
+  still carried the job, so the next repository created from it got the branch
+  again.
 
-The badge workflow publishes only when the rendered bytes change, so the branch
-does not gain a commit on every push to `main`; the banner appears once, at the
-first publication, rather than repeatedly.
+=== Turning it off
+
+Two steps, and it stays off:
+
+[source,bash]
+----
+# 1. switch the publisher off. An explicit `false` wins everywhere, the
+#    template included — this is the setting that was missing.
+gh variable set PUBLISH_BADGES --body false
+
+# 2. delete the branch that is already there
+git push origin --delete governance-badges
+----
+
+The variable has three states, which is what makes it a switch rather than an
+opt-in that cannot be revoked:
+
+[cols="1,2"]
+|===
+| `true`   | publish on every push to `main` whose bytes differ (any repository)
+| `false`  | never publish, never create the branch — including in the template
+| *unset*  | publish only if this is the template (`archetypes/` present); silent in a minted repository
+|===
+
+A minted repository therefore starts silent: the branch is not created unless
+its owner asks for it. `gh variable delete PUBLISH_BADGES` returns a repository
+to the default for its kind.
+
+Since the badge branch is optional, the README's K9 badge no longer reads it. It
+points at the Dogfood Gate workflow's own badge, which needs no branch and is
+true of the repository it appears in. The verdict badge is still there, one
+comment away in `README.adoc`, for a repository that opts in:
+
+[source,bash]
+----
+gh variable set PUBLISH_BADGES --body true    # start publishing badges/k9.json
+gh variable set PUBLISH_BADGES --body false   # stop (then delete the branch)
+----
+
+The template itself publishes without asking: it is the template, and its own
+README is the worked example. A repository is recognised as "not a template" by
+the absence of `archetypes/`, the same marker `scripts/check-template-conformance.sh`
+and `estate-rules.yml` already use; `just repo-init` removes it.
+
+`scripts/prune-branches.sh` therefore exempts `governance-badges` by default —
+you should not have to prune a branch the tooling created — and
+`--include-bot-branches` is there for when it has to go.
+
+Two smaller properties worth knowing:
+
+* the job publishes only when the rendered bytes change, so an opted-in
+  repository does not gain a badge commit (and a fresh banner) on every merge;
+* if the branch was *copied* into a new repository by source 1, the copy carries
+  the template's verdict until that repository's first push to `main`.
 
 [[clearing-what-came-along]]
 == Clearing what came along

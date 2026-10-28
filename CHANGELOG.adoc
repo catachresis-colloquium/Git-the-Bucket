@@ -25,7 +25,17 @@ https://semver.org/spec/v2.0.0.html[Semantic Versioning].
 ** `dogfood-gate.yml` published `badges/k9.json` to the `governance-badges`
   branch on every push to `main`, giving it a commit — and therefore the same
   banner — on every merge. It now publishes only when the rendered bytes
-  change.
+  change, **and only for repositories that opt in** (`gh variable set
+  PUBLISH_BADGES --body true`). The job had no switch, so it created the branch
+  in every repository that pushed to `main`, every freshly minted one included,
+  and there was nothing to toggle: it is a workflow, not a repository setting;
+  `delete_branch_on_merge` cannot see a branch with no pull request; and editing
+  it in one repository was undone by the next mint. The template still
+  publishes without asking (detected by the `archetypes/` marker, the same one
+  `check-template-conformance.sh` uses). The README's K9 badge now points at the
+  Dogfood Gate workflow badge, so a fresh repository depends on no branch but
+  its own default; the shields verdict badge is one comment away for a
+  repository that opts in.
 * CodeQL and the Hypatia scan no longer fail on a *private* mint for a reason
   that has nothing to do with the code. Code scanning is a public-repository
   feature; on a private repository the SARIF upload is refused with "Advanced
