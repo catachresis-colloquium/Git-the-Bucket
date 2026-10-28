@@ -146,7 +146,7 @@ esac
   rmSync(scratch, { recursive: true, force: true });
 }
 const security = readYaml("security-policy.yml");
-const checkout = security.jobs.check.steps.find((s) => s.uses?.startsWith("actions/checkout@"));
+const checkout = security.jobs["security-policy"].steps.find((s) => s.uses?.startsWith("actions/checkout@"));
 assert.equal(checkout.with["persist-credentials"], false);
 console.log("PASS: badge generation, artifact wiring, missing-badge failure, and checkout credential policy");
 JS
