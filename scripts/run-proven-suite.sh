@@ -150,6 +150,12 @@ require_file tests/shape/check_root_shape_test.sh && \
   run_lane "Root shape Silence + Firing self-tests" bash tests/shape/check_root_shape_test.sh
 require_file tests/workflows/prune_branches_test.sh && \
   run_lane "Branch hygiene Silence + Firing self-tests" bash tests/workflows/prune_branches_test.sh
+# Rule identity: the gate that stops Hypatia's four rule-ID inventories drifting
+# apart. It ships as a proposal, so it is tested against fixtures rather than a
+# Hypatia checkout — the fixture suite is what proves the gate fires, and what
+# proves it stays quiet when it should.
+require_file docs/proposals/hypatia-rules/test-check-rule-ids.sh && \
+  run_lane "Rule-ID registry Silence + Firing self-tests" bash docs/proposals/hypatia-rules/test-check-rule-ids.sh
 require_file www/tests/run-all.sh && \
   run_lane "Site & .well-known boundary + planted controls" bash www/tests/run-all.sh
 

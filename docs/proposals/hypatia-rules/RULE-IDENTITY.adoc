@@ -1,0 +1,195 @@
+// SPDX-License-Identifier: CC-BY-SA-4.0
+// Copyright (c) 2026 Jonathan D.A. Jewell (catachresis-colloquium) <j.d.a.jewell@open.ac.uk>
+= Rule identity: what the verdict grid was actually reporting
+:toc: left
+:toclevels: 3
+:icons: font
+
+== The symptom
+
+One PR carried two lines about the same lane, from the same run:
+
+----
+hypatia verdict grid  🔴 failing (job: failure)  ·  advisory: 🟢 green (0 critical, 0 high, not grading)
+----
+
+"failing" beside "0 critical, 0 high" is not a contradiction in the data. It is
+two different questions answered in one sentence: *did the job finish?* and
+*what did it find?* The grid was written as though they were the same claim.
+
+That is fixed at its source — `scripts/fork-governance-render.sh` now computes
+the lane state from the grid and states the job result separately, so the same
+run reads `+🟠 orange (job: failure) · gating: 🟢 green (0 critical, 0 high)+`.
+The patch is `001-renderer-job-is-not-a-finding.patch` beside this file, and
+`docs/VERDICT-GRID-SPEC.adoc` grew the section that states the rule ("a failed
+job is not a finding") so the next renderer cannot re-derive the bug.
+
+Fixing the renderer exposed the reason the grid rows were thin. A row can only
+show a figure if the lane emits one, and a lane can only cite a rule if the
+rule has an identity. In Hypatia, rule identity was four inventories that had
+never met.
+
+== What a rule ID is in `hyperpolymath/hypatia` today
+
+Measured on `adb2f41`, with `check-rule-ids.sh` (beside this file):
+
+[cols="2,1,4",options="header"]
+|===
+|Where |Count |What it is
+
+|`lib/rules/cicd_rules.ex` metadata map
+|21
+|IDs with severity, detection and prevention. `ERR-AREA-NNN` grammar. 17 of
+them are emitted by nothing: the table promises coverage the code does not
+provide.
+
+|`rule_id:` literals in modules
+|5
+|The only IDs anything can actually render. Two of them (`DBA002`, `WF-025`)
+are declared in no metadata at all.
+
+|`rule:` / `id:` literals
+|147
+|The bulk of the tree. Four grammars in use: `BH001`, `ERR-GIT-001`, `WF-025`,
+`SC-001`. Invisible to the metadata map.
+
+|documents and scripts
+|—
+|A fifth layer. `PA001`–`PA046` are cited in three documents as fix recipes and
+in one as PR-automerge rules. Neither module emits a `rule_id:`, so no gate has
+ever seen the collision.
+|===
+
+Nothing checked any of this. The one script that read all the literals,
+`scripts/gen-rule-catalogue.sh`, was run by no workflow — and its own header
+records what that cost the last time (it wrote an orphan `.md` beside the real
+`.adoc` for a whole documentation sweep). The catalogue on `main` is stale
+today: 152 distinct IDs and no test.
+
+=== The collisions, exactly
+
+[cols="1,2,3",options="header"]
+|===
+|IDs |Between |Why it matters
+
+|`SC-001`–`SC-013`
+|`lib/rules/supply_chain.ex` emits `SC001`–`SC013` (its own rules, "drawn from
+OSSF Scorecard"); `lib/scorecard_ingestor.ex` emits `SC-001`–`SC-020` (the
+Scorecard checks it ingests)
+|The spellings differ by a hyphen; the identity does not. A reader told
+"SC-005" cannot tell whether Code-Review was skipped or supply-chain rule 5
+fired. **This is a live ambiguity, and the only one in the tree.**
+
+|`PA001`–`PA010`
+|`lib/pattern_registry.ex` maps *patterns* to `PA001`–`PA046`;
+`lib/rules/pr_automerge.ex` documents *rules* `PA001`–`PA006`
+|One prefix, two namespaces, no emitter on either side — so the clash is
+invisible until the day someone adds the `rule_id:` literal and the ingest
+silently overwrites a pattern name.
+
+|`DOG-001`–`DOG-010`
+|`lib/rules/dogfooding.ex` emits `HYP-DOG-001`–`010`; `lib/rules/rules.ex`
+restates the same ten as `DOG-001`–`010`
+|Two spellings for one set. Harmless while one is dormant, which is exactly the
+state that makes a later collision a surprise.
+
+|`WF-025` / `WF025`
+|`lib/rules/workflow_audit.ex`
+|The same rule under two spellings in one module: the catalogue shows it twice,
+the registry cannot decide which is canonical.
+|===
+
+== The ordered change set
+
+Each step is separately reviewable, lands in this order, and none of them
+depends on a later one. That ordering is the point: an alias layer before a
+grammar gate, a grammar gate before a uniqueness gate, and the catalogue
+freshness check last — because it is the one that turns "the tree agrees with
+the registry" into "the published document agrees with the tree".
+
+. **RULE-ID-ALIAS — the registry becomes the authority.**
+`docs/rules/registry.json` lands with 148 rows derived from the tree, 118 legacy
+spellings mapped to canonical, and every conflict recorded with a decision.
+Nothing in the tree changes. *Gate: green on arrival, 145 warnings* — a
+ratchet can only be adopted if it is green where it starts.
++
+The alias layer comes first because the renames that follow must not be a
+flag day. A suppression file written against `BH001` keeps working after the
+module learns to emit `BH-001`.
+
+. **RULE-ID-GRAMMAR — new IDs are canonical, old ones are grandfathered.**
+`<PREFIX>[-<AREA>]-<NNN>`, zero-padded. Enforced only on IDs *not* already in
+the registry: the 118 legacy spellings are frozen, not blessed. This is the
+whole trick — a grammar rule that tried to apply retroactively would need a
+rename of 147 literals and would never land.
+
+. **RULE-ID-UNIQUE — one ID, one rule.**
+The gate fails when two modules resolve to one ID. The 13 `SC-###` rows carry a
+**waiver** recorded in the registry, so they warn rather than fail while the
+rename below is in flight, and the gate fails if the waiver *grows* or if it
+outlives its cause. A waiver that cannot expire hides the next collision.
+
+. **Close the `SC-###` collision.** Two one-line changes, neither behavioural:
+`lib/scorecard_ingestor.ex` emits `OSSF-001`–`OSSF-020` (they are OpenSSF check
+names — the prefix should say whose rule it is), `lib/rules/supply_chain.ex`
+adopts `SC-###`. Then delete the waiver and flip the gate to `--strict`.
+
+. **Close `PA###`.** First `lib/pattern_registry.ex` maps to `PAT###` (a lookup
+table; a rename with no behaviour change). Only then may `pr_automerge.ex`
+start emitting `PA###` — which it must, because its rule table is currently
+documentation the verdict grid cannot render.
+
+. **RULE-CATALOGUE-FRESH — the generator runs in CI.**
+`scripts/gen-rule-catalogue.sh` already exists and already works; it has simply
+never been invoked by a workflow. Run it and `git diff --exit-code` the
+catalogue. This is the cheapest step in the list and the one that catches a
+stale document with no new code at all.
+
+. **META-RULE-PRECEDENCE — arbitration, so clashes resolve instead of
+accumulating.** When two rules fire on the same line of the same file, the
+higher severity is reported and the loser is reported as
+`suppressed_by: <winning-id>` rather than dropped; equal severities break by the
+lexicographically smaller canonical ID so the outcome does not depend on module
+load order.
++
+The precedence rule is written *after* uniqueness on purpose. Precedence
+arbitrates findings; it cannot fix two rules sharing a name. Adding it first
+would have produced deterministic output from ambiguous IDs — an improvement in
+appearance only.
+
+== Why this order and not another
+
+* **Alias before grammar.** Grammar needs a canonical form to point at, and the
+  canonical form only exists once the alias table says which spelling wins.
+* **Grammar before uniqueness.** Uniqueness compares canonical IDs. Comparing
+  raw literals would fire on `WF-025`/`WF025` — one rule, two spellings — and
+  the first thing the team would do is disable the gate.
+* **Uniqueness before precedence.** See above.
+* **Catalogue last.** Every earlier step changes the catalogue; running the
+  freshness check before them means regenerating it four times.
+* **Waivers carry expiry conditions.** Both waivers name the change that
+  retires them, and the gate fails when a waiver stops being true.
+
+== What this does *not* do
+
+* It does not rename a single rule in this change.
+* It does not touch the rule *logic*, severities or detections.
+* It does not claim the 17 declared-only IDs are live. They are counted on every
+  run as a warning, because that number is the honest measure of the gap
+  between the rule table and the code.
+
+== Reproduce
+
+[source,bash]
+----
+git clone --depth 1 https://github.com/hyperpolymath/hypatia
+./check-rule-ids.sh --root hypatia --registry registry.json            # audit
+./check-rule-ids.sh --root hypatia --registry registry.json --catalogue # + freshness
+./test-check-rule-ids.sh                                              # 26 cases
+----
+
+`test-check-rule-ids.sh` covers both directions: a clean tree must pass, and
+each violation class must fire with the right rule line. One case exists purely
+because the first draft of the gate printed `FAIL` and exited 0 — its counter
+increments happened inside `| while` subshells. A gate that lies about its exit
+status is worse than no gate.
