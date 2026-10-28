@@ -80,6 +80,25 @@ https://semver.org/spec/v2.0.0.html[Semantic Versioning].
 * `tests/e2e/use_template_mint_test.sh` (wired into estate-rules): the first
   CI job to run a full mint, with a negative control beside each check.
 
+* Every lane runs once. `dogfood-gate.yml` re-declared three jobs that
+  `empty-linter.yml`, `groove-check.yml` and `eclexiaiser-validate.yml` already
+  run on the same triggers under the same names, and `guix-policy.yml` and
+  `security-policy.yml` both called their only job `check`. A required status
+  context is a bare string, so a duplicate name is satisfied by whichever copy
+  reports first — a rename or path filter in one producer can strand a pull
+  request behind a context the other stopped producing. The standalone
+  workflows remain the producers; the two policy jobs are now `guix-policy`
+  and `security-policy`. `scripts/check-unique-job-names.sh` (14 controls,
+  wired into estate-rules and the proven suite) fails on the next duplicate,
+  which is a class `cicd-squabbler` cannot see at runtime: a second report
+  under one name looks like one lane reporting twice.
+* The repo deed is found by glob, not by the template's stem, in
+  `tests/workflows/governance_policy_test.sh`, and `.machine_readable/root-allow.txt`
+  and `docs/architecture/REPOSITORY-MAP.adoc` name the minted deed after
+  `repo-init` renamed it. Three checks failed in every minted repository —
+  including this one — because they had been written against the template's
+  name rather than the rule that the name is rewritten at mint.
+
 ==== Added
 
 * `www/` site-operations bundle (issue #53): canonical `.well-known/`
@@ -112,6 +131,20 @@ https://semver.org/spec/v2.0.0.html[Semantic Versioning].
   (wired into estate-rules) checks the merged lock with
   `check-lock-sync.sh`, and checks that the old clobber, a missing record
   and a conflicting record all fail.
+
+* `docs/proposals/hypatia-rules/`: the rule-identity work for Hypatia. A
+  registry of the 148 rule IDs the tree actually holds (plus 118 legacy
+  spellings mapped to canonical), a gate for alias / grammar / uniqueness /
+  catalogue freshness that is green on the tree as it stands, 26 controls, and
+  the ordered plan for closing the three clashes — `SC-###` (supply-chain rules
+  vs ingested OpenSSF checks), `PA###` (patterns, automerge rules and
+  `panicbot`) and `DOG-###` — with `META-RULE-PRECEDENCE` last, because
+  precedence arbitrates findings and cannot fix two rules sharing a name.
+  `AUDIT.adoc` records the same for the squabbler, the neural layer and the
+  gitbot fleet.
+* `docs/proposals/fork-governance/001-renderer-job-is-not-a-finding.patch`:
+  the renderer fix as a patch against `metadatastician/standards`, with the
+  spec section that states the rule it now follows.
 
 ==== Changed
 
