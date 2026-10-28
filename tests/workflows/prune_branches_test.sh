@@ -203,7 +203,7 @@ out="$(bash "$PRUNE" --repo "$u" 2>&1)"; rc=$?
 # deterministic and offline.
 before=$FAIL
 stub="$SCRATCH/bin"; mkdir -p "$stub"
-cat > "$stub/gh" <<'STUB'
+cat > "$stub/gh" <<'FAKE_GH'
 #!/usr/bin/env bash
 # Minimal gh: enough of `gh api` for prune-branches.sh --github.
 args="$*"
@@ -215,7 +215,7 @@ case "$args" in
     *repos/*" --jq .default_branch"*)  printf 'main\n' ;;
     *) exit 1 ;;
 esac
-STUB
+FAKE_GH
 chmod +x "$stub/gh"
 out="$(PATH="$stub:$PATH" bash "$PRUNE" --github hyperpolymath/rsr-template-repo 2>&1)"; rc=$?
 [ "$rc" -eq 0 ] || bad "--github report exited $rc"
