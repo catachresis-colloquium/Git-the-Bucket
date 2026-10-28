@@ -110,7 +110,7 @@ equal "$(derive "$fixture/python" example-owner MintCheck.jl '' julia-library 00
 mapfile -d '' -t sed_args < "$fixture/sed.args"
 sed "${sed_args[@]}" "$repo/archetypes/julia-library/overlay/Project.toml.in" > "$fixture/Project.toml"
 equal "$(sed -n 's/^uuid = "\([^"]*\)"$/\1/p' "$fixture/Project.toml")" "$expected" 'minted Project.toml UUID'
-if grep -qF '{{PACKAGE_UUID}}' "$fixture/Project.toml"; then fail 'package UUID token survived substitution'; fi
+if grep -qF '00000000-0000-0000-0000-000000000000' "$fixture/Project.toml"; then fail 'package UUID token survived substitution'; fi
 
 # Bun is preferred only when the standards implementation exists. The stub
 # checks the invocation contract; the real Python implementation above owns
@@ -150,7 +150,7 @@ rm "$fixture/python/bun"
 equal "$(derive "$fixture/python" example-owner MintCheck.jl "$standards")" "$expected" 'standards script without Bun uses Python'
 equal "$(derive "$fixture/empty" example-owner MintCheck.jl)" UNASSIGNED 'no generator leaves identity unassigned'
 mapfile -d '' -t sed_args < "$fixture/sed.args"
-equal "$(sed "${sed_args[@]}" <<< 'uuid = "{{PACKAGE_UUID}}"')" 'uuid = "UNASSIGNED"' 'unassigned fallback reaches the package manifest'
+equal "$(sed "${sed_args[@]}" <<< 'uuid = "00000000-0000-0000-0000-000000000000"')" 'uuid = "UNASSIGNED"' 'unassigned fallback reaches the package manifest'
 ln -s "$fixture/bun/bun" "$fixture/bun-only/bun"
 equal "$(derive "$fixture/bun-only" example-owner MintCheck.jl "$standards")" "$expected" 'Bun with standards works without Python'
 equal "$(derive "$fixture/bun-only" example-owner MintCheck.jl)" UNASSIGNED 'Bun without standards or Python leaves identity unassigned'

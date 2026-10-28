@@ -1,6 +1,6 @@
 # This workflow is managed by gh actions-lock.
 # SPDX-License-Identifier: MPL-2.0
-# {{PROJECT_NAME}} — docs build & deploy (julia-library archetype)
+# GitTheBucket — docs build & deploy (julia-library archetype)
 #
 # Split into an unprivileged `build` job (`contents: read`, no write token
 # exposed to untrusted package/doc evaluation — issue #232) and a minimal

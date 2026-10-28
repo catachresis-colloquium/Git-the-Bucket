@@ -22,9 +22,9 @@ import? "build/contractile.just"
 mod provision 'build/just/provision.just'
 
 # Project metadata — customize these
-project := "rsr-template-repo"
-OWNER := "hyperpolymath"
-REPO := "rsr-template-repo"
+project := "git-the-bucket"
+OWNER := "catachresis-colloquium"
+REPO := "git-the-bucket"
 version := "0.1.0"
 tier := "infrastructure"  # 1 | 2 | infrastructure
 
@@ -51,7 +51,7 @@ help recipe="":
 
 # Show this project's info
 info:
-    @echo "Project: {{project}}"
+    @echo "Project: git_the_bucket"
     @echo "Version: {{version}}"
     @echo "RSR Tier: {{tier}}"
     @echo "Recipes: $(just --summary | wc -w)"
@@ -249,7 +249,7 @@ run-verbose: run
 
 # Install to user path
 install: build-release
-    @echo "Installing {{project}}..."
+    @echo "Installing git_the_bucket..."
     # TODO: Replace with your install command
 
 # ═══════════════════════════════════════════════════════════════════════════════
@@ -341,7 +341,7 @@ cookbook:
     #!/usr/bin/env bash
     mkdir -p docs
     OUTPUT="docs/just-cookbook.adoc"
-    echo "= {{project}} Justfile Cookbook" > "$OUTPUT"
+    echo "= git_the_bucket Justfile Cookbook" > "$OUTPUT"
     echo ":toc: left" >> "$OUTPUT"
     echo ":toclevels: 3" >> "$OUTPUT"
     echo "" >> "$OUTPUT"
@@ -367,10 +367,10 @@ cookbook:
 man:
     #!/usr/bin/env bash
     mkdir -p docs/man
-    cat > docs/man/{{project}}.1 << EOF
-    .TH {{project}} 1 "$(date +%Y-%m-%d)" "{{version}}" "{{project}} Manual"
+    cat > docs/man/git_the_bucket.1 << EOF
+    .TH git_the_bucket 1 "$(date +%Y-%m-%d)" "{{version}}" "git_the_bucket Manual"
     .SH NAME
-    {{project}} \- RSR-compliant project
+    git_the_bucket \- RSR-compliant project
     .SH SYNOPSIS
     .B just
     [recipe] [args...]
@@ -379,7 +379,7 @@ man:
     .SH AUTHOR
     $(git config user.name 2>/dev/null || echo "Author") <$(git config user.email 2>/dev/null || echo "email")>
     EOF
-    echo "Generated: docs/man/{{project}}.1"
+    echo "Generated: docs/man/git_the_bucket.1"
 
 # ═══════════════════════════════════════════════════════════════════════════════
 # CI & AUTOMATION
