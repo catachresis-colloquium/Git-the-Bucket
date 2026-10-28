@@ -18,6 +18,7 @@ command -v bun >/dev/null 2>&1 || { echo 'FAIL: Bun is required' >&2; exit 1; }
 bun run - "$REPO_DIR" <<'JS'
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
+import { readdirSync } from "node:fs";
 import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 
@@ -188,8 +189,13 @@ console.log("PASS: new proof instructions require needs, verification, rechecks 
 // Keep the independently specified release tuple together: a version-only
 // bump or retaining the previous gates hash would misidentify the canon.
 // Update this expectation deliberately when adopting the next canon release.
+// The deed is renamed by repo-init to <slug>_chora.deed, so this test must not
+// hardcode the template's stem: it runs in the template AND in every minted
+// child. Discover the single root-level deed instead.
+const deeds = readdirSync(root).filter((f) => f.endsWith("_chora.deed"));
+assert.equal(deeds.length, 1, `expected exactly one <slug>_chora.deed at the root, found: ${deeds.join(", ") || "none"}`);
 const field = (key) => execFileSync("bash", [resolve(root, "scripts/deed-field.sh"),
-  resolve(root, "rsr-template-repo_chora.deed"), "canon", key], { encoding: "utf8" }).trim();
+  resolve(root, deeds[0]), "canon", key], { encoding: "utf8" }).trim();
 assert.deepEqual([field("version"), field("criteria-sha256"), field("gates-sha256")], [
   "2.1.3",
   "6a5aa8857bd0d0d58ef48827938ca17c251b6b854dacf59d306388d61694d82a",
