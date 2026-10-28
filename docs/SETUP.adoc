@@ -67,6 +67,12 @@ TIP: To start a *new* project from this template, use GitHub's *Use this templat
 button (or clone as above), then run `just repo-init` before step 3; it fills every
 placeholder token. The steps below work the same afterwards.
 
+IMPORTANT: Leave *Include all branches* unticked when creating the repository.
+Ticked, GitHub copies this repository's branches into the new one as unrelated
+histories, so the new repository opens with a _Compare & pull request_ banner
+per branch that cannot lead to a pull request. If it was ticked anyway, run
+`just prune-branches origin` once — see xref:governance/BRANCH-HYGIENE.adoc[Branch hygiene].
+
 == 3. Install the toolchain
 
 [source,bash]

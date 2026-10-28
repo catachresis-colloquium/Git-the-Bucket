@@ -37,7 +37,11 @@ rm -rf .git && git init
 
 Alternatively, use GitHub's *Use this template* button, which produces a repo
 with no git ancestry; `just repo-init` recovers the template tip via
-`git ls-remote` and records it as the `parent-pin`.
+`git ls-remote` and records it as the `parent-pin`. Leave *Include all branches*
+unticked there: ticked, the template's work branches arrive as unrelated
+histories and the new repository opens with a pull-request banner on each one
+that cannot be merged (`docs/governance/BRANCH-HYGIENE.adoc`; recover with
+`just prune-branches origin`).
 
 === 3. Run the instantiation
 

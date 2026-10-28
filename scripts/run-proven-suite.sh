@@ -148,6 +148,8 @@ require_file tests/workflows/squabble_gate_test.sh && \
   run_lane "CICD-Squabbler & required-context Silence + Firing self-tests" bash tests/workflows/squabble_gate_test.sh
 require_file tests/shape/check_root_shape_test.sh && \
   run_lane "Root shape Silence + Firing self-tests" bash tests/shape/check_root_shape_test.sh
+require_file tests/workflows/prune_branches_test.sh && \
+  run_lane "Branch hygiene Silence + Firing self-tests" bash tests/workflows/prune_branches_test.sh
 require_file www/tests/run-all.sh && \
   run_lane "Site & .well-known boundary + planted controls" bash www/tests/run-all.sh
 

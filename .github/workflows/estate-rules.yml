@@ -37,6 +37,24 @@ jobs:
         run: bash tests/shape/check_root_shape_test.sh
       - name: Root shape allowlist
         run: bash scripts/check-root-shape.sh .
+      # A repository created from this template with GitHub's "Include all
+      # branches" box ticked inherits every branch this one carries, including
+      # merged work branches nobody tidied away — with banners offering pull
+      # requests that cannot be opened (unrelated histories; estate #203).
+      # Templates and pre-mint trees are the only place that inheritance
+      # starts, so that is the only place this fails. See
+      # docs/governance/BRANCH-HYGIENE.adoc.
+      - name: Branch hygiene (templates only — branches a mint would inherit)
+        if: github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if [ ! -d archetypes ] && [ ! -d build/templates ]; then
+            echo "not a template (no archetypes/ or build/templates/) — nothing to inherit"
+            exit 0
+          fi
+          bash scripts/prune-branches.sh --github "$GITHUB_REPOSITORY" --check
       # The map is generated. Five hand-written predecessors all rotted because
       # nothing diffed them.
       # The freshness check below is only meaningful if the generator is

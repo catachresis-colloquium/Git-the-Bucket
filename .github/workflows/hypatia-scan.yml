@@ -101,12 +101,34 @@ jobs:
             echo "total=$TOTAL"
           } >> "$GITHUB_OUTPUT"
 
+      # Code scanning is a PUBLIC-repository feature on GitHub. On a private
+      # repository the upload is refused with "Advanced Security must be
+      # enabled for this repository to use code scanning" — which made this
+      # workflow red on every private mint, for a reason that has nothing to do
+      # with the findings. The estate's default for a minted repo is private
+      # (.github/settings.yml), so the default has to be the working path.
+      #
+      # The scan itself is NOT skipped: the JSON/SARIF analysis and the
+      # zero-critical gate below run either way. Only publication is unavailable. Set the repository variable
+      # CODE_SCANNING_ENABLED=true once Advanced Security is on (or when the
+      # repository is public) to publish again.
       - name: Upload Hypatia SARIF to GitHub Code Scanning
-        if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+        if: |
+          (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+          && (github.event.repository.private == false || vars.CODE_SCANNING_ENABLED == 'true')
         uses: github/codeql-action/upload-sarif@9b3254085494b55a0f7c4c2b3d2d52cc712ce370 # v4.39.1
         with:
           sarif_file: hypatia.sarif
           category: hypatia
+
+      - name: Keep the SARIF when code scanning is unavailable
+        if: |
+          (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+          && !(github.event.repository.private == false || vars.CODE_SCANNING_ENABLED == 'true')
+        run: |
+          echo "::warning title=Code scanning unavailable::This is a private repository without GitHub Advanced Security, so the SARIF was not published. The scan ran, and its zero-critical gate still applies. Enable Advanced Security and set the repository variable CODE_SCANNING_ENABLED=true to publish alerts."
+          echo "### Code scanning: not available on this repository" >> "$GITHUB_STEP_SUMMARY"
+          echo "Private repository without Advanced Security — SARIF not published." >> "$GITHUB_STEP_SUMMARY"
 
       - name: Enforce zero critical Hypatia findings
         env:

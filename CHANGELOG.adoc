@@ -10,6 +10,35 @@ https://semver.org/spec/v2.0.0.html[Semantic Versioning].
 
 ==== Fixed
 
+* A repository minted from this template no longer opens with a _Compare &
+  pull request_ banner on branches its owner never created. Two causes, both
+  removed:
+** the template itself carried merged work branches, and GitHub's *Include all
+  branches* box copies every one of them into the child as an unrelated
+  history (estate #203: a branch that cannot be merged into, or opened as a
+  pull request, arriving at creation). `scripts/prune-branches.sh` reports and
+  removes them (`just branch-hygiene` / `just prune-branches origin`), and
+  `estate-rules.yml` now fails on a stale branch in a template or pre-mint
+  tree — the only repositories whose branches a mint can inherit. Branches
+  younger than `--max-age-days` (7) are reported as warnings, so a head branch
+  deleted a minute after its merge does not fail CI;
+** `dogfood-gate.yml` published `badges/k9.json` to the `governance-badges`
+  branch on every push to `main`, giving it a commit — and therefore the same
+  banner — on every merge. It now publishes only when the rendered bytes
+  change.
+* CodeQL and the Hypatia scan no longer fail on a *private* mint for a reason
+  that has nothing to do with the code. Code scanning is a public-repository
+  feature; on a private repository the SARIF upload is refused with "Advanced
+  Security must be enabled for this repository to use code scanning". The
+  estate mints private repositories by default, so both workflows now skip only
+  the publication step, say why in the job summary and an annotation, and keep
+  running the checks that do not need it (Hypatia's zero-critical gate is
+  unchanged). `CODE_SCANNING_ENABLED=true` as a repository variable restores
+  publication once Advanced Security is on.
+* `docs/governance/BRANCH-HYGIENE.adoc` names the three sources of that noise
+  (the creation checkbox, the template's own stale branches, the machine-owned
+  badge branch) and the checklist that leaves a new repository with one branch.
+
 * `repo-init` minting a repository created with GitHub's "Use this
   template" (measured on metadatastician/lintel, 2026-10-14):
 ** provenance recorded the CHILD's own HEAD as the template commit. The

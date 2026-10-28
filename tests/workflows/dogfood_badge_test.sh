@@ -37,6 +37,14 @@ assert.equal(download.with.name, upload.with.name);
 assert.equal(download.with.path, "${{ runner.temp }}/k9-grid");
 const publish = badges.steps.find((s) => s.env?.BADGE);
 assert.equal(publish.env.BADGE, "${{ runner.temp }}/k9-grid/badge.json");
+// Re-publishing identical bytes would put "$BRANCH had recent pushes" on the
+// repository page on every merge to main — a Compare & pull request banner on
+// a branch that is never merged. The skip must exist, and must come before the
+// write, or it is decoration.
+const skipAt = publish.run.indexOf("badge unchanged");
+const putAt = publish.run.indexOf("gh api -X PUT");
+assert.ok(skipAt > 0, "publish must skip an unchanged badge");
+assert.ok(putAt > skipAt, "the unchanged-badge skip must precede the write");
 
 const scratch = mkdtempSync(join(tmpdir(), "dogfood-badge-"));
 try {

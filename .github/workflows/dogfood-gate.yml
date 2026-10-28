@@ -157,6 +157,15 @@ jobs:
           message="badges: K9 grid at ${GITHUB_SHA:0:12}"
           if gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/$BRANCH" >/dev/null 2>&1; then
             sha="$(gh api "repos/$GITHUB_REPOSITORY/contents/$DEST?ref=$BRANCH" --jq .sha 2>/dev/null || true)"
+            # Publish only when the bytes change. A commit per push to main would
+            # put "$BRANCH had recent pushes" on the repository page for every
+            # merge — a pull-request banner on a branch nobody can merge into —
+            # and it says nothing the badge does not already say.
+            current="$(gh api "repos/$GITHUB_REPOSITORY/contents/$DEST?ref=$BRANCH" --jq .content 2>/dev/null | tr -d '\n\r' || true)"
+            if [ -n "$current" ] && [ "$current" = "$content" ]; then
+              echo "badge unchanged — nothing published"
+              exit 0
+            fi
             jq -n --arg c "$content" --arg s "$sha" --arg b "$BRANCH" --arg m "$message" \
               '{message: $m, content: $c, branch: $b} + (if $s != "" then {sha: $s} else {} end)' > "$RUNNER_TEMP/put.json"
             gh api -X PUT "repos/$GITHUB_REPOSITORY/contents/$DEST" --input "$RUNNER_TEMP/put.json" >/dev/null
