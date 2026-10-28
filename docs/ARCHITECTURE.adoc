@@ -1,48 +1,211 @@
-= Architecture
+// SPDX-License-Identifier: CC-BY-SA-4.0
+// Copyright (c) 2026 Jonathan D.A. Jewell <j.d.a.jewell@open.ac.uk>
+// SPDX-FileCopyrightText: 2026 Jonathan D.A. Jewell (hyperpolymath)
+
+= GitTheBucket - Architecture
+:toc:
+:toclevels: 2
 
 == Overview
 
-This repository follows a modular, maintainable architecture designed for clarity, scalability, and long-term sustainability.
+GitTheBucket follows a three-mode split. That split is the whole design:
+fast dopamine mechanics are quarantined on the Range; anything that can hurt
+a real account happens in the War Room under quorum and an Advocate gate; the
+only forge write path is the Court commit hook, which is boring on purpose.
 
-== Directory Structure
+[cols="1,3,2",options="header"]
+|===
+| Mode | Metaphor | Touches the forge?
 
-[source]
-----
-.
-├── src/           # Source code
-├── tests/        # Test suites
-├── docs/         # Documentation
-├── scripts/      # Utility scripts
-├── config/       # Configuration files
-├── LICENSE       # License file
-├── LICENSES/     # Full license texts
-└── README.adoc   # Project documentation
-----
+| The Range (sandbox + replay of Ecto mirrors)
+| Space Invaders / Arkanoid cabinet — shoot, bounce, farm dopamine
+| never
 
-== Design Principles
+| The War Room (enrolled commanders, live stream)
+| Missile Command + Ghostbusters radar — tag, contain, vote, spare
+| only after quorum + Gate
 
-* *Separation of Concerns*: Each module has a single responsibility
-* *Testability*: Code is written to be easily testable
-* *Documentation*: All public APIs are documented
-* *Configuration*: Environment-specific settings are externalized
+| The Court (commit hook)
+| not a game — audit, cooldown, probation
+| yes
+|===
 
-== Dependencies
+== High-level block diagram
 
-* External dependencies are minimized and clearly declared
-* Version pinning is used for reproducibility
+```mermaid
+graph TD
+    subgraph External["External / Forge"]
+        GF[(Git Forge)]
+    end
 
-== Security Considerations
+    subgraph UI["Presentation Layer"]
+        WR[War Room LiveView<br/>radar + tag/spare<br/>role badge from session]
+        RC[Range Cabinet<br/>static JS / Canvas<br/>no propose events]
+        LB[Leaderboards<br/>Active Duty vs Simulator]
+    end
 
-* Sensitive data is never committed to the repository
-* Secrets are managed through environment variables or secure vaults
-* Regular dependency audits are performed
+    subgraph App["Application Layer (contained)"]
+        WRM[War Room Action<br/>server-enforced commander_id<br/>quorum + advocate gate]
+        SM[Sandbox.Manager<br/>check_and_simulate/3<br/>real vs simulated]
+        FG[Forge.Gate<br/>commit hook<br/>only write path to forge]
+    end
 
-== Maintainability
+    subgraph Domain["Domain / Ethical Load-Bearing Wall"]
+        SS[StewardScore<br/>pure functions<br/>append-only steward_events]
+        BB[BucketBar<br/>shared integrity<br/>circuit breaker at 0]
+        SE[ScoreEngine<br/>bounded GenServer<br/>real vs simulated score]
+    end
 
-* Code follows consistent style guidelines
-* Pull requests require review and CI checks
-* Issues and discussions are tracked transparently
+    subgraph Data["Persistence"]
+        DB[(Ecto / SQLite<br/>steward_events<br/>audit log)]
+    end
 
----
+    UI --> App
+    App --> Domain
+    Domain --> Data
+    FG -.-> GF
+    SM -.-> GF
+    RC -.-> SM
+    WR --> SM
+```
 
-_Last updated: 2026-07-18_
+== Module responsibilities
+
+### Domain (ethical load-bearing wall)
+
+**`GitTheBucket.Game.StewardScore`**
+- Pure functions over tag / dissent / commit events.
+- Append-only `steward_events` Ecto ledger (same immutability story as audit).
+- Volume is explicitly not in the scoring formula.
+
+**`GitTheBucket.Game.BucketBar`**
+- Shared integrity bar (Missile Command cities).
+- Property test: any false positive against a `contributor_veto` drops the bar;
+  10k Range kills do not.
+- `bucket_integrity == 0` → circuit opens → everyone to the Range until cooldown.
+
+**`GitTheBucket.Gamification.ScoreEngine`**
+- Bounded GenServer (tick decays health if false-positive rate rises).
+- `calculate_score/5` splits into real (after quorum) vs simulated (sandboxed
+  “Dennis” users).
+- Max multiplier bounded at 5.0.
+
+### Application
+
+**`GitTheBucket.WarRoom.Action`**
+- Server-enforced `commander_id` from session — cannot be spoofed by client.
+- Roles: Scout, Spotter, Advocate, Ratifier, Range Marshal.
+- Advocate gate: proposal cannot arm without ≥1 spare/challenge from a
+  non-author ratifier.
+- Public topic paints “shot accepted”; ops topic gets the truth.
+
+**`GitTheBucket.Sandbox.Manager`**
+- `check_and_simulate/3` routes to real or simulated paths.
+- Sandboxed users get identical UI but simulated results only; zero real
+  effect on forge or global leaderboard.
+- 72 clean-hour mathematical threshold for rehabilitation.
+
+**`GitTheBucket.Forge.Gate`**
+- The commit hook. Boring on purpose.
+- Only reachable from the Court, after quorum + Gate.
+
+**`GitTheBucket.Range.Router`**
+- `absorb_vote/2` only. Never touches `Forge.Client`.
+
+### Presentation
+
+**`GitTheBucket.WarRoom.Live.DashboardLive`**
+- Radar-style blip stream from `FollowerSnapshot` (mirrors only).
+- Compound factors per blip, never a single screaming metric.
+- Contributor-veto blips wear hard “city” sprite; UI physically fizzles shots
+  against them.
+- Role badge rendered from server session.
+
+**`GitTheBucket.Gamification.Leaderboard`**
+- Active Duty (real-impact only) vs Simulator (clearly labeled, separate).
+- Team F1 for the week, or nothing. No daily streaks, no battle pass.
+
+== Data flow: a single tag (happy path)
+
+1. User clicks “tag junk” in War Room LiveView.
+2. `WarRoom.Action.validate/2`: `commander_id` from session, role check,
+   contributor-veto check (fizzle in UI if vetoed).
+3. Ballot recorded in `steward_events` (append-only, immutable).
+4. Quorum check: independent tags ≥ threshold; author’s own tag excluded.
+5. Advocate gate: ≥1 spare/challenge from non-author ratifier.
+6. Proposal lights up → `Forge.Gate` (cluster commit → lid closes, not
+   explosion).
+7. `BucketBar` updated; false positive vs contributor_veto drops the bar.
+8. `StewardScore` event written; `ScoreEngine` recalculates real score.
+9. Leaderboard (Active Duty) updated; public topic paints “shot accepted”.
+
+**False-positive path:** steward −10, `BucketBar` drops, `ScoreEngine` tick
+decays base health. Repeated false positives → circuit opens → Range only.
+
+== Paxos-style consensus layer
+
+War Room tags are ballots. A wave arms when:
+
+1. Independent tags hit quorum (author’s own tag excluded).
+2. At least one non-author Advocate has spared or challenged.
+
+This maps to Paxos roles:
+
+| Paxos role | GitTheBucket equivalent |
+|---|---|
+| Proposer | Spotter who tags “junk” |
+| Acceptor | Enrolled commander whose tag counts toward quorum |
+| Learner | War Room LiveView + BucketBar observing the committed cluster commit |
+| Leader / coordinator | Forge.Gate (single serialised decision point) |
+
+The Advocate gate is the devil’s-advocate rule: without at least one spare
+from a non-author ratifier, the wave cannot arm. This blocks the 3-person
+lockstep club from a silent wipe.
+
+== Minikanren layer (Brain.Engine)
+
+The Scout role runs relational logic over follower mirrors:
+
+* Caps facts and answers per query (bounded — prevents heuristic drift /
+  Snake-style unbounded growth).
+* Returns compound factors per blip, never a single screaming metric.
+* Produces drift alerts (UFOs) that freeze tightening rather than inviting a
+  shot.
+
+The War Room renders these as blips descending a radar. Shooting a city
+(contributor-veto blip) loses the city and probably the match.
+
+== Containment invariants (the lines we do not cross)
+
+1. Range points never touch `Forge.Client`.
+2. War Room writes happen only after quorum + Advocate gate.
+3. `commander_id` comes from the session, never the client.
+4. Contributor-veto blips cannot be armed; shots fizzle in the UI.
+5. False positives are asymmetric and expensive (−10 steward, bar drops,
+   circuit opens at zero).
+6. Sandboxed users see identical UI but get simulated results only.
+7. The Court is the only forge write path, and it is boring on purpose.
+
+== Module tree
+
+```
+git_the_bucket/
+├── game/
+│   ├── steward_score.ex       # pure functions + Ecto ledger
+│   └── bucket_bar.ex          # shared integrity + circuit breaker
+├── gamification/
+│   ├── score_engine.ex        # bounded GenServer, real vs simulated
+│   ├── leaderboard.ex         # Active Duty vs Simulator, Ecto-backed
+│   ├── achievements.ex        # relational: precision, rehab, low drift
+│   └── visuals.ex             # pure SVG/Canvas wave data for LiveView
+├── war_room/
+│   ├── action.ex              # server-enforced commander_id, quorum, advocate gate
+│   └── live/
+│       └── dashboard_live.ex  # radar stream, tag/spare, role badge
+├── sandbox/
+│   └── manager.ex             # check_and_simulate/3, real vs simulated routing
+├── forge/
+│   └── gate.ex                # commit hook, only write path
+└── range/
+    └── router.ex              # absorb_vote/2 only, never touches Forge.Client
+```
