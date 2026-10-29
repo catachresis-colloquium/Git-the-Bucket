@@ -1,15 +1,41 @@
 // SPDX-License-Identifier: CC-BY-SA-4.0
-// Copyright (c) 2026 Jonathan D.A. Jewell <j.d.a.jewell@open.ac.uk>
-// SPDX-FileCopyrightText: 2026 Jonathan D.A. Jewell (hyperpolymath)
-
+// Copyright (c) Jonathan D.A. Jewell <j.d.a.jewell@open.ac.uk>
+// SPDX-FileCopyrightText: 2024-2026 Jonathan D.A. Jewell (hyperpolymath)
 = GitTheBucket
 :toc:
 :toc-placement: preamble
 
-image:https://img.shields.io/badge/License-MPL_2.0-blue.svg[License: MPL-2.0,link="https://opensource.org/licenses/MPL-2.0"]
-image:https://img.shields.io/badge/Elixir-ready-4B2772?logo=elixir[Elixir]
-image:https://img.shields.io/badge/DB-SQLite-lightgrey[SQLite]
-image:https://img.shields.io/badge/Containment-Fail_closed-red[Fail closed]
+// ── Licensing ───────────────────────────────────────────────────────────────
+image:https://img.shields.io/badge/Code-MPL--2.0-blue.svg?logo=mozilla[Code licence: MPL-2.0,link="https://opensource.org/licenses/MPL-2.0"]
+image:https://img.shields.io/badge/Docs-CC--BY--SA--4.0-blue.svg?logo=creativecommons[Docs licence: CC-BY-SA-4.0,link="https://creativecommons.org/licenses/by-sa/4.0/"]
+image:https://img.shields.io/badge/Provenance-Quantum--Safe-blueviolet[Quantum-Safe Provenance,link="docs/legal/EXHIBIT-B-QUANTUM-SAFE.txt"]
+
+// ── Standard & quality gates ────────────────────────────────────────────────
+image:https://img.shields.io/badge/RSR-Rhodium_Standard-9C27B0[Rhodium Standard Repository,link="https://github.com/hyperpolymath/rhodium-standard-repositories"]
+image:https://github.com/catachresis-colloquium/git-the-bucket/actions/workflows/dogfood-gate.yml/badge.svg?branch=main[Dogfood Gate (K9 conformance),link="https://github.com/catachresis-colloquium/git-the-bucket/actions/workflows/dogfood-gate.yml"]
+// The verdict badge below reads a file published to a `governance-badges`
+// branch, which is opt-in: `gh variable set PUBLISH_BADGES --body true`.
+// Left commented so a fresh repo depends on no branch but its own default.
+// image:https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/catachresis-colloquium/git-the-bucket/governance-badges/badges/k9.json[K9 verdict,link="https://github.com/catachresis-colloquium/git-the-bucket/actions/workflows/dogfood-gate.yml"]
+image:https://www.bestpractices.dev/projects/blank-if-not-yet-registered/badge[OpenSSF Best Practices,link="https://www.bestpractices.dev/projects/blank-if-not-yet-registered"]
+image:https://api.scorecard.dev/projects/github.com/catachresis-colloquium/git-the-bucket/badge[OpenSSF Scorecard,link="https://scorecard.dev/viewer/?uri=github.com/catachresis-colloquium/git-the-bucket"]
+image:https://sonarcloud.io/api/project_badges/measure?project=catachresis-colloquium_git-the-bucket&metric=alert_status[SonarQube Quality Gate,link="https://sonarcloud.io/summary/new_code?id=catachresis-colloquium_git-the-bucket"]
+image:https://archive.softwareheritage.org/badge/origin/https://github.com/catachresis-colloquium/git-the-bucket/[Archived in Software Heritage,link="https://archive.softwareheritage.org/browse/origin/?origin_url=https://github.com/catachresis-colloquium/git-the-bucket"]
+
+// ── Provenance & ecosystem ──────────────────────────────────────────────────
+image:https://img.shields.io/badge/Idris-Inside-5E5086?logo=idris&logoColor=white[Idris Inside,link="https://github.com/hyperpolymath/proven"]
+image:https://img.shields.io/badge/Zig-Zero--overhead-F7A41D?logo=zig&logoColor=black[Zig Zero-overhead FFI,link="https://github.com/hyperpolymath/typed-wasm"]
+image:https://api.thegreenwebfoundation.org/greencheckimage/github.com[Green Web,link="https://www.thegreenwebfoundation.org/green-web-check/?url=github.com"]
+
+A cooperative, gamified moderation and containment layer for a Git forge
+
+[IMPORTANT]
+====
+*This file is a template.* You are reading `README.adoc` from the *RSR template repo*
+(or a freshly-cloned copy of it). Run `just repo-init` to replace every `{{PLACEHOLDER}}`
+token with your project's details, then delete this admonition. Until you do, the
+`{{...}}` markers below are intentional placeholders, not content.
+====
 
 == What this is
 

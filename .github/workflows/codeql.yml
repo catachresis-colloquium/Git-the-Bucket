@@ -36,7 +36,7 @@ jobs:
             echo "### CodeQL: not run"
             echo ""
             echo "Code scanning on a private repository requires GitHub Advanced Security."
-            echo "Set the repository variable `CODE_SCANNING_ENABLED=true` once it is enabled."
+            echo "Set the repository variable \`CODE_SCANNING_ENABLED=true\` once it is enabled."
           } >> "$GITHUB_STEP_SUMMARY"
 
   analyze:

@@ -67,6 +67,19 @@ invariant-path *ARGS:
 
 import? "build/just/repo-init.just"
 
+# Show work branches the mint contract does not declare (and why they are here)
+branch-hygiene:
+    @bash scripts/prune-branches.sh
+
+# Delete those branches locally, or on the remote too with `just prune-branches origin`
+prune-branches remote="":
+    #!/usr/bin/env bash
+    if [ -z "{{remote}}" ]; then
+        bash scripts/prune-branches.sh --apply
+    else
+        bash scripts/prune-branches.sh --apply --remote "{{remote}}"
+    fi
+
 # >>> container-module (three-tier: OCI · portable engine · stapeln) >>>
 # Self-contained. Remove the entire block — this and the import — with `just no-container`.
 import? "build/just/container.just"

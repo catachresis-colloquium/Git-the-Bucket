@@ -1,0 +1,234 @@
+// SPDX-License-Identifier: CC-BY-SA-4.0
+= Branch hygiene — why a fresh repo arrives with banners on it
+:description: Why a repository created from the template shows "had recent pushes" on branches nobody created, which of those are real, and how to have none of them from the first commit.
+
+== The symptom
+
+A repository has just been created from `rsr-template-repo`. It has one commit
+of its own and no work in it yet. The repository page nevertheless reads:
+
+----
+claude/kind-clarke-aqpe7a-root-allow   had recent pushes 4 seconds ago   [Compare & pull request]
+governance-badges                      had recent pushes 3 seconds ago   [Compare & pull request]
+----
+
+Two invitations to open a pull request, neither of which can be accepted, on
+branches that exist for reasons the new owner never chose.
+
+That banner is not a bug in GitHub. It is GitHub correctly reporting branches
+that carry commits the default branch does not have. The question is only where
+the branches came from. There are exactly three sources, and two of them are
+worth fixing.
+
+== Source 1 — the "Include all branches" tick box (the one to avoid)
+
+GitHub's _Use this template_ form has an optional checkbox: *Include all
+branches*. Left unticked — which is the default — the new repository is
+created with a single commit holding the template's default branch, and nothing
+else. Ticked, every branch in the template is copied into the new repository.
+
+GitHub's own documentation states the consequence plainly: branches created
+from a template _have unrelated histories, which means you cannot create pull
+requests or merge between the branches_. The copies arrive as fresh root
+commits, typically a single `Initialize <branch-name>` commit each. So the
+banner is offered and the pull request it leads to cannot be opened.
+
+Nothing in this repository can switch that checkbox off; it is a property of
+how the repository was created. Two things do follow from it:
+
+* Leave *Include all branches* unticked when creating a repository from this
+  template (or omit `--include-all-branches` if you use `gh repo create
+  --template`). This is the whole fix for a fresh start.
+* If it was ticked anyway, clear the copies immediately — see
+  <<clearing-what-came-along,Clearing what came along>>. Nothing was lost: a
+  template copy carries no history worth keeping, and the template remains the
+  place to read any of it.
+
+== Source 2 — stale work branches left in the template (the one to fix upstream)
+
+A copy is faithful. If the template is still carrying a merged work branch from
+last month, every new repository inherits that branch, name and all.
+
+`rsr-template-repo` is a living repository: work lands through pull requests,
+and each pull request opens a branch. If the branch is not deleted at merge
+time, it stays — and the next repository created from the template gets a copy
+of it.
+
+The estate already has the rule and the name for this. Defect #203 is "a
+template work branch was copied into a child with no common ancestor"; the
+deed's `(provenance … :extra-branches ( … ))` list is the mint's declaration of
+which branches a child is *expected* to carry, and `just repo-init` writes it
+empty. `scripts/check-template-conformance.sh` enforces that list on the child
+(T4), and `scripts/prune-branches.sh` enforces it in the other direction, on
+the repository that is about to be copied.
+
+Two habits keep the template clean, and both are one-time settings:
+
+[source,bash]
+----
+# 1. Delete the head branch when a pull request merges (per repository).
+gh repo edit <owner>/<repo> --delete-branch-on-merge
+
+# 2. When a branch was missed, or before cutting a release of the template:
+just branch-hygiene          # report: what is here, and whether it was grown or copied
+just prune-branches origin   # delete the strays locally and on the remote
+----
+
+`--delete-branch-on-merge` is declared in `.github/settings.yml` and applied by
+the probot/settings app where that app is installed. Where it is not installed,
+the declaration does nothing, and the setting has to be applied with the
+command above. Checking is cheap:
+
+[source,bash]
+----
+gh api repos/<owner>/<repo> --jq .delete_branch_on_merge
+----
+
+== Source 3 — `governance-badges` (machine-owned, and now opt-in)
+
+`governance-badges` is not a work branch. It holds one file, `badges/k9.json`,
+which the `badges` job in `.github/workflows/dogfood-gate.yml` publishes on a
+push to `main` so that a README badge can render the K9 verdict through the
+shields.io endpoint. It will always carry a commit the default branch does not,
+so GitHub always offers it a *Compare & pull request* banner. There is no pull
+request to open: the branch is written by the workflow and never merged.
+
+Until this change the job had no switch, so it created that branch in **every**
+repository that pushed to `main` — every newly minted one included — and there
+was no way to stop it other than editing the workflow, which the next mint then
+reproduced. That is the "why can I not stop this happening again" answer:
+
+* it is a workflow job, not a repository setting, so there was nothing to toggle;
+* `delete_branch_on_merge` cannot touch it — that setting deletes *pull request
+  head branches*, and this branch has no pull request;
+* the branch rulesets do not require it either (`branch-floor.json` targets
+  `~DEFAULT_BRANCH` only), so nothing recreates it behind your back — the
+  workflow does, on your next push to `main`;
+* deleting the branch in one repository says nothing to the template, which
+  still carried the job, so the next repository created from it got the branch
+  again.
+
+=== Turning it off
+
+Two steps, and it stays off:
+
+[source,bash]
+----
+# 1. switch the publisher off. An explicit `false` wins everywhere, the
+#    template included — this is the setting that was missing.
+gh variable set PUBLISH_BADGES --body false
+
+# 2. delete the branch that is already there
+git push origin --delete governance-badges
+----
+
+The variable has three states, which is what makes it a switch rather than an
+opt-in that cannot be revoked:
+
+[cols="1,2"]
+|===
+| `true`   | publish on every push to `main` whose bytes differ (any repository)
+| `false`  | never publish, never create the branch — including in the template
+| *unset*  | publish only if this is the template (`archetypes/` present); silent in a minted repository
+|===
+
+A minted repository therefore starts silent: the branch is not created unless
+its owner asks for it. `gh variable delete PUBLISH_BADGES` returns a repository
+to the default for its kind.
+
+Since the badge branch is optional, the README's K9 badge no longer reads it. It
+points at the Dogfood Gate workflow's own badge, which needs no branch and is
+true of the repository it appears in. The verdict badge is still there, one
+comment away in `README.adoc`, for a repository that opts in:
+
+[source,bash]
+----
+gh variable set PUBLISH_BADGES --body true    # start publishing badges/k9.json
+gh variable set PUBLISH_BADGES --body false   # stop (then delete the branch)
+----
+
+The template itself publishes without asking: it is the template, and its own
+README is the worked example. A repository is recognised as "not a template" by
+the absence of `archetypes/`, the same marker `scripts/check-template-conformance.sh`
+and `estate-rules.yml` already use; `just repo-init` removes it.
+
+`scripts/prune-branches.sh` therefore exempts `governance-badges` by default —
+you should not have to prune a branch the tooling created — and
+`--include-bot-branches` is there for when it has to go.
+
+Two smaller properties worth knowing:
+
+* the job publishes only when the rendered bytes change, so an opted-in
+  repository does not gain a badge commit (and a fresh banner) on every merge;
+* if the branch was *copied* into a new repository by source 1, the copy carries
+  the template's verdict until that repository's first push to `main`.
+
+[[clearing-what-came-along]]
+== Clearing what came along
+
+`scripts/prune-branches.sh` is the tool. It is a reporter by default and
+deletes only when told to, in the direction the mint contract already defines:
+
+[cols="1,3"]
+|===
+| `just branch-hygiene`
+| The default. Names every branch outside the mint contract, and marks the ones
+  with no common ancestor with the default branch — the template-copy
+  signature.
+
+| `just prune-branches`
+| Deletes those branches locally.
+
+| `just prune-branches origin`
+| Deletes them locally *and* on the named remote.
+|===
+
+What it will never touch:
+
+* the default branch;
+* the branch currently checked out;
+* any branch that carries commits the default branch does not have — an open
+  pull request, an abandoned experiment, a platform clone's working branch.
+  Those are listed as `unmerged` with the reason, and left for a human. The
+  test is git ancestry, not a guess: _ahead of_ or _diverged from_ the default
+  branch means keep; _fully merged_ or _no common ancestor_ means prune;
+* any branch listed in the deed's `(provenance … :extra-branches ( … ))`;
+* `governance-badges` (unless `--include-bot-branches` is passed explicitly);
+* remote-only branches — from a local clone they are indistinguishable from a
+  colleague's open pull request, so they are left alone.
+
+A repository whose default branch cannot be determined is refused rather than
+pruned. Nothing is deleted on a guess, and nothing is deleted because it looks
+old: age only decides whether `--check` fails the build or warns.
+
+== The template's own guard
+
+`estate-rules.yml` runs `scripts/prune-branches.sh --check` in the *template*
+repository and in any repository still carrying `archetypes/`, which is the
+marker of a repository that has not been minted yet. A stale work branch
+therefore fails CI in the template instead of being discovered in somebody
+else's new repository months later.
+
+Minted repositories skip that step: their branches are their own business, and
+a child is supposed to diverge.
+
+== The checklist, in one place
+
+[source,bash]
+----
+# creating a repository from the template
+#   1. do NOT tick "Include all branches"
+#   2. gh repo edit <owner>/<repo> --delete-branch-on-merge
+#   3. just repo-init <archetype>
+#   4. just branch-hygiene        # should say: clean
+
+# maintaining the template
+#   1. merge pull requests with the head branch deleted
+#   2. just branch-hygiene        # should say: clean (governance-badges is exempt)
+----
+
+== Related
+
+* `docs/SETUP.adoc` — the rest of setup, from cloning to the first `just verify`.
+* `scripts/check-template-conformance.sh` — T4, the same rule in the child.
+* `docs/governance/TEMPLATE-LINEAGE-AUDIT.adoc` — what a mint inherits and what it must not.

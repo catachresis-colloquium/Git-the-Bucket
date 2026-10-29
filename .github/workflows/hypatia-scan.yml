@@ -101,6 +101,17 @@ jobs:
             echo "total=$TOTAL"
           } >> "$GITHUB_OUTPUT"
 
+      # Code scanning is a PUBLIC-repository feature on GitHub. On a private
+      # repository the upload is refused with "Advanced Security must be
+      # enabled for this repository to use code scanning" — which made this
+      # workflow red on every private mint, for a reason that has nothing to do
+      # with the findings. The estate's default for a minted repo is private
+      # (.github/settings.yml), so the default has to be the working path.
+      #
+      # The scan itself is NOT skipped: the JSON/SARIF analysis and the
+      # zero-critical gate below run either way. Only publication is unavailable. Set the repository variable
+      # CODE_SCANNING_ENABLED=true once Advanced Security is on (or when the
+      # repository is public) to publish again.
       - name: Upload Hypatia SARIF to GitHub Code Scanning
         if: |
           (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)

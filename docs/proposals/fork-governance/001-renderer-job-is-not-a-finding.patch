@@ -1,0 +1,416 @@
+diff --git a/.github/workflows/fork-governance-reusable.yml b/.github/workflows/fork-governance-reusable.yml
+index 0955397..7020810 100644
+--- a/.github/workflows/fork-governance-reusable.yml
++++ b/.github/workflows/fork-governance-reusable.yml
+@@ -69,6 +69,16 @@ on:
+         type: string
+         required: false
+         default: "verdict-grid"
++      hypatia-gating:
++        description: >-
++          needs.<hypatia job>.outputs.gating — `<state>:<critical>:<high>` or
++          `none`. The GATING figure, shown beside the verdict so the row states
++          what the lane found, not only whether its job finished. Empty is
++          tolerated (an older lane does not emit it) and simply omits the
++          figure; it never invents one.
++        type: string
++        required: false
++        default: ""
+       hypatia-advisory:
+         description: >-
+           needs.<hypatia job>.outputs.advisory — `<state>:<critical>:<high>`
+@@ -151,6 +161,7 @@ jobs:
+           K9_VERDICT: ${{ inputs.k9-verdict }}
+           HYPATIA_RESULT: ${{ inputs.hypatia-result }}
+           HYPATIA_VERDICT: ${{ inputs.hypatia-verdict }}
++          HYPATIA_GATING: ${{ inputs.hypatia-gating }}
+           HYPATIA_ADVISORY: ${{ inputs.hypatia-advisory }}
+           RENDERER: ${{ (github.repository_id == 1116521501 || github.repository == 'hyperpolymath/standards' || github.repository == 'metadatastician/standards') && 'scripts/fork-governance-render.sh' || '.fork-governance-canon/scripts/fork-governance-render.sh' }}
+         run: |
+@@ -160,6 +171,7 @@ jobs:
+                 --deed-result "$DEED_RESULT"
+                 --k9-result "$K9_RESULT" --k9-verdict "$K9_VERDICT"
+                 --hypatia-result "$HYPATIA_RESULT" --hypatia-verdict "$HYPATIA_VERDICT"
++                --hypatia-gating "${HYPATIA_GATING:-}"
+                 --hypatia-advisory "${HYPATIA_ADVISORY:-}"
+                 --sha "$GITHUB_SHA" --run "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY")
+           [ -s k9-grid/report.md ] && args+=(--k9-report k9-grid/report.md)
+diff --git a/.github/workflows/hypatia-scan-reusable.yml b/.github/workflows/hypatia-scan-reusable.yml
+index 6c99696..62ffc9f 100644
+--- a/.github/workflows/hypatia-scan-reusable.yml
++++ b/.github/workflows/hypatia-scan-reusable.yml
+@@ -61,6 +61,14 @@ on:
+           blue, green or grey. Advisory rows are reported in the grid and in
+           `advisory`, and never set this.
+         value: ${{ jobs.scan.outputs.verdict }}
++      gating:
++        description: >-
++          The GATING rows of the lane's verdict grid, as
++          `<state>:<critical>:<high>`: the figure the summary line shows beside
++          the verdict. `verdict` alone is a colour, so a reader asking "failing
++          at what?" had to open the grid — and on a failed job the grid is
++          exactly what is missing. Empty when no report was rendered.
++        value: ${{ jobs.scan.outputs.gating }}
+       advisory:
+         description: >-
+           Advisory rows in the report, as `<state>:<critical>:<high>`, or
+@@ -84,6 +92,7 @@ jobs:
+     timeout-minutes: 45
+     outputs:
+       verdict: ${{ steps.grid.outputs.state }}
++      gating: ${{ steps.grid.outputs.gating }}
+       advisory: ${{ steps.grid.outputs.advisory }}
+     env:
+       # panic-attack v2.5.5, built from source at this commit (cargo --rev
+@@ -780,6 +789,17 @@ jobs:
+             adv=$(jq -r 'if (.advisory.rows // 0) == 0 then "none"
+                          else "\(.advisory.state):\(.advisory.critical):\(.advisory.high)" end' verdict-grid/report.json)
+             echo "advisory=$adv" >> "$GITHUB_OUTPUT"
++            # The gating figure travels with the verdict so a caller can show
++            # BOTH claims on one line: what the lane found (gating) and how much
++            # it is not grading (advisory). Summed over gating rows only, from
++            # the same counts the grid's own table prints, so the header and the
++            # table can never disagree.
++            gat=$(jq -r '
++              ([.reporters[] | select(.gating)] ) as $g
++              | if ($g | length) == 0 then "none"
++                else "\(.state):\(([$g[].counts.critical] | add) // 0):\(([$g[].counts.high] | add) // 0)"
++                end' verdict-grid/report.json)
++            echo "gating=$gat" >> "$GITHUB_OUTPUT"
+           fi
+ 
+       - name: Upload the verdict grid
+diff --git a/docs/VERDICT-GRID-SPEC.adoc b/docs/VERDICT-GRID-SPEC.adoc
+index e02d0a7..bda28be 100644
+--- a/docs/VERDICT-GRID-SPEC.adoc
++++ b/docs/VERDICT-GRID-SPEC.adoc
+@@ -100,6 +100,58 @@ Severity words are normalised on input: `critical`; `high` or `error`;
+ itself suppresses as likely false positives (panic-attack `suppressed: true`)
+ are not counted.
+ 
++=== A failed job is not a finding
++
++A lane reports two different claims and they must never be written in the same
++word:
++
++* **the job result** — did the lane *finish*? (`success`, `failure`,
++  `skipped`, `cancelled`);
++* **the grid state** — what did it *find*?
++
++They are carried separately. The state is computed from the grid, and the job
++result is stated beside it, as `(job: <result>)`, silent when the job
++succeeded. A reader must be able to tell "this lane crashed" from "this lane
++found highs" without opening the run.
++
++The two families resolve a failed job differently, because their vocabularies
++grade different things:
++
++[cols="1,2,2",options="header"]
++|===
++| |Conformance family |Findings family
++
++|`red` means
++|the check failed
++|the reporter ran and its worst finding is *high*
++
++|job failed, grid green
++|*red* — a green grid beside a failed job is stale or partial, and the failure
++ is the newer fact
++|*orange* — a failed job is not a finding, so it cannot borrow the word `red`;
++ no reporter returned a verdict at this revision
++
++|job failed, grid red or purple
++|*red*
++|*red* / *purple* — a known finding outranks missing evidence, per the
++ precedence above
++|===
++
++A job failure therefore never renders as `red` in a findings lane unless the
++grid itself reports a critical or high finding. It renders `orange` — evidence
++incomplete — and the comment says which claim is missing.
++
++The summary line shows both figures for a findings lane, because the verdict
++alone is a colour: `gating: <glyph> <state> (N critical, N high)` is what the
++lane found, `advisory: <glyph> <state> (N critical, N high, not grading)` is
++what it reported without grading. A line carrying a verdict and an advisory
++figure but no gating figure is answering "did the job finish?" where the reader
++asked "failing at what?".
++
++Labels are family-specific and must not be reused across families: findings
++`red` is *high findings* (not "failing"), findings `blue` is *minor findings*
++(not "high findings"), findings `green` is *clean* (not "conformant").
++
+ == Rows of a findings lane
+ 
+ A findings grid has one row per *reporter*. Three are always present in the
+diff --git a/scripts/fork-governance-render.sh b/scripts/fork-governance-render.sh
+index fb2633f..d5a14e1 100755
+--- a/scripts/fork-governance-render.sh
++++ b/scripts/fork-governance-render.sh
+@@ -33,6 +33,7 @@
+ #     [--k9-result R] [--k9-verdict green|yellow|orange|red|grey] \
+ #     [--k9-report PATH] \
+ #     [--hypatia-result R] [--hypatia-verdict green|yellow|orange|red|grey|purple] \
++#     [--hypatia-gating STATE:C:H] [--hypatia-advisory STATE:C:H] \
+ #     [--hypatia-report PATH] \
+ #     [--sha SHA] [--run RUN_ID] [--url URL] [--pr N] [--repo owner/name]
+ #
+@@ -78,6 +79,7 @@ while [ $# -gt 0 ]; do
+     --hypatia-verdict) shift; HYPATIA_VERDICT="${1:-}" ;;
+     --hypatia-report) shift; HYPATIA_REPORT="${1:-}" ;;
+     --hypatia-advisory) shift; HYPATIA_ADVISORY="${1:-}" ;;
++    --hypatia-gating)   shift; HYPATIA_GATING="${1:-}" ;;
+     --sha)            shift; SHA="${1:-}" ;;
+     --run)            shift; RUN_ID="${1:-}" ;;
+     --url)            shift; RUN_URL="${1:-}" ;;
+@@ -122,64 +124,139 @@ rank_of() {
+ }
+ 
+ # A job result says whether the LANE COMPLETED. A grid state says WHAT IT
+-# FOUND. They are different claims and both are reported: a job that failed
+-# while its grid said green is red, because the failure is the newer fact.
+-lane_state() { # $1 = result, $2 = verdict, $3 = family default
+-  local result="$1" verdict="$2"
++# FOUND. They are different claims, and conflating them is how a lane that
++# crashed while finding nothing came to read "🔴 failing (job: failure) ·
++# advisory: 🟢 green (0 critical, 0 high)": a red that answered "did the job
++# finish?" in the grammar of "what did it find?".
++#
++# The two families resolve a failed job differently, because the grid state
++# means something different in each (docs/VERDICT-GRID-SPEC.adoc, "A failed job
++# is not a finding"):
++#
++#   conformance  `red` IS "the check failed", so a failed job is red. A green
++#                grid with a failed job is a stale or partial grid; the failure
++#                is the newer fact and it wins.
++#   findings     `red` means "ran, and its worst finding is high". A job
++#                failure is not a finding, so it cannot borrow that word. The
++#                row is `orange` ("evidence incomplete") unless the grid itself
++#                reports a critical or high finding — a known finding outranks
++#                missing evidence, per the family's precedence.
++lane_state() { # $1 = result, $2 = verdict, $3 = family (conformance|findings)
++  local result="$1" verdict="$2" family="${3:-conformance}"
+   case "$result" in
+     success)
+       if word_ok "$verdict"; then printf '%s' "$verdict"; else printf 'orange'; fi ;;
+-    failure)  printf 'red' ;;
++    failure)
++      if [ "$family" = findings ]; then
++        case "$verdict" in
++          purple|red) printf '%s' "$verdict" ;;
++          *)          printf 'orange' ;;
++        esac
++      else
++        printf 'red'
++      fi ;;
+     *)        printf 'orange' ;;
+   esac
+ }
+ 
+-DEED_STATE="$(lane_state "$DEED_RESULT" "")"
+-K9_STATE="$(lane_state "$K9_RESULT" "$K9_VERDICT")"
+-HYP_STATE="$(lane_state "$HYPATIA_RESULT" "$HYPATIA_VERDICT")"
++DEED_STATE="$(lane_state "$DEED_RESULT" "" conformance)"
++K9_STATE="$(lane_state "$K9_RESULT" "$K9_VERDICT" conformance)"
++HYP_STATE="$(lane_state "$HYPATIA_RESULT" "$HYPATIA_VERDICT" findings)"
+ 
+ # DEED is a conformance lane with no grid of its own: success is green.
+ [ "$DEED_RESULT" = success ] && DEED_STATE=green
+ 
+-# Human label per state, in the vocabulary the rest of the estate uses.
+-label_of() {
++# Human label per state, in the vocabulary the rest of the estate uses. The
++# two families do NOT share a vocabulary, and using one for the other mislabels
++# the row outright: in the findings family `red` is "ran and found high", and
++# `blue` is "ran and found only minor" — the conformance words "failing" and
++# "high findings" would say the opposite of both.
++label_of() { # $1 = state, $2 = family (conformance|findings)
++  local family="${2:-conformance}"
+   case "$1" in
+-    green)  printf 'conformant' ;;
+-    yellow) printf 'conformant (advisory debt)' ;;
++    green)  if [ "$family" = findings ]; then printf 'clean'; else printf 'conformant'; fi ;;
++    yellow) if [ "$family" = findings ]; then printf 'warnings'
++            else printf 'conformant (advisory debt)'; fi ;;
+     orange) printf 'indeterminate' ;;
+-    red)    printf 'failing' ;;
+-    purple) printf 'critical' ;;
+-    blue)   printf 'high findings' ;;
++    red)    if [ "$family" = findings ]; then printf 'high findings'; else printf 'failing'; fi ;;
++    purple) if [ "$family" = findings ]; then printf 'critical findings'; else printf 'critical'; fi ;;
++    blue)   if [ "$family" = findings ]; then printf 'minor findings'; else printf 'high findings'; fi ;;
+     grey)   printf 'not applicable' ;;
+     *)      printf 'indeterminate' ;;
+   esac
+ }
+ 
++# A job result is stated beside the lane, never folded into its colour. Silent
++# on success: a successful lane needs no explanation, and repeating "(job:
++# success)" on every row trains readers to skip the column that matters when it
++# is not.
++job_note() { # $1 = result
++  case "$1" in
++    success)             : ;;
++    "")                  printf ' (job: not run)' ;;
++    *)                   printf ' (job: %s)' "$1" ;;
++  esac
++}
++
++# `<state>:<critical>:<high>`, the shape both the lane's `verdict`/`advisory`
++# outputs and this renderer's suffixes use. Prints nothing when unparseable:
++# the caller says so in its own words rather than printing a half-parsed figure.
++figures() { # $1 = state, $2 = critical, $3 = high
++  local st="$1" c="$2" h="$3"
++  word_ok "$st" || return 0
++  [ -n "$c" ] && [ "$c" -eq "$c" ] 2>/dev/null || return 0
++  [ -n "$h" ] && [ "$h" -eq "$h" ] 2>/dev/null || return 0
++  printf '%s:%s:%s' "$st" "$c" "$h"
++}
++
+ # The advisory figure sits BESIDE the verdict, never inside it. The lane's
+ # verdict is computed over gating rows only; a reader who saw "green" and
+ # nothing else would not know that four advisory criticals are listed directly
+ # beneath it. An unparseable value is shown as-is: dropping it would be the
+ # exact silence this line exists to prevent.
++parse_figures() { # $1 = raw "state:critical:high"; echoes "state c h", or nothing
++  local raw="$1" st rest c h
++  case "$raw" in *:*) : ;; *) return 0 ;; esac
++  st="${raw%%:*}"
++  rest="${raw#*:}"
++  c="${rest%%:*}"
++  h="${rest#*:}"
++  [ -n "$(figures "$st" "$c" "$h")" ] || return 0
++  printf '%s %s %s' "$st" "$c" "$h"
++}
++
+ adv_suffix=""
+ case "$HYPATIA_ADVISORY" in
+   ""|none) : ;;
+   *)
+-    a_state="${HYPATIA_ADVISORY%%:*}"
+-    a_rest="${HYPATIA_ADVISORY#*:}"
+-    a_crit="${a_rest%%:*}"
+-    a_high="${a_rest#*:}"
+-    if word_ok "$a_state" && [ -n "$a_crit" ] && [ -n "$a_high" ] \
+-       && [ "$a_crit" -eq "$a_crit" ] 2>/dev/null && [ "$a_high" -eq "$a_high" ] 2>/dev/null; then
+-      adv_suffix=" · advisory: $(glyph_for "$a_state") ${a_state} (${a_crit} critical, ${a_high} high, not grading)"
++    if parsed="$(parse_figures "$HYPATIA_ADVISORY")" && [ -n "$parsed" ]; then
++      read -r p_state p_crit p_high <<<"$parsed"
++      adv_suffix=" · advisory: $(glyph_for "$p_state") $p_state ($p_crit critical, $p_high high, not grading)"
+     else
+       adv_suffix=" · advisory: ${HYPATIA_ADVISORY} (unparsed)"
+     fi
+     ;;
+ esac
+ 
+-deed_cell="$(glyph_for "$DEED_STATE") $(label_of "$DEED_STATE")"
+-k9_cell="$(glyph_for "$K9_STATE") $(label_of "$K9_STATE")"
+-hyp_cell="$(glyph_for "$HYP_STATE") $(label_of "$HYP_STATE")"
++# The GATING figure — the number the header was missing. The verdict alone is a
++# colour; a reader asking "failing at what?" had to open the grid and read the
++# table to find out, and on a failed job the grid is exactly what is absent.
++gate_suffix=""
++case "${HYPATIA_GATING:-}" in
++  ""|none) : ;;
++  *)
++    if parsed="$(parse_figures "$HYPATIA_GATING")" && [ -n "$parsed" ]; then
++      read -r p_state p_crit p_high <<<"$parsed"
++      gate_suffix=" · gating: $(glyph_for "$p_state") $p_state ($p_crit critical, $p_high high)"
++    else
++      gate_suffix=" · gating: ${HYPATIA_GATING} (unparsed)"
++    fi
++    ;;
++esac
++
++deed_cell="$(glyph_for "$DEED_STATE") $(label_of "$DEED_STATE" conformance)"
++k9_cell="$(glyph_for "$K9_STATE") $(label_of "$K9_STATE" conformance)"
++hyp_cell="$(glyph_for "$HYP_STATE") $(label_of "$HYP_STATE" findings)"
+ 
+ # ── Compose ─────────────────────────────────────────────────────────────────
+ BODY="$OUT/body.md"
+@@ -195,8 +272,8 @@ BODY="$OUT/body.md"
+   printf '| DEED syntax (repo deed) | %s | [run %s](%s) |\n' "$deed_cell" "$RUN_ID" "$RUN_URL"
+   printf '| K9-DEED conformance (L0–L2; L3 not verified) | %s (job: %s) | same run |\n' \
+     "$k9_cell" "${K9_RESULT:-not run}"
+-  printf '| Hypatia verdict grid | %s (job: %s)%s | same run |\n' \
+-    "$hyp_cell" "${HYPATIA_RESULT:-not run}" "$adv_suffix"
++  printf '| Hypatia verdict grid | %s%s%s%s | same run |\n' \
++    "$hyp_cell" "$(job_note "$HYPATIA_RESULT")" "$gate_suffix" "$adv_suffix"
+   echo
+   echo 'Scope: the three lanes below are static checks at the named commit. A'
+   echo 'green row means every applicable check in its declared scope passed;'
+@@ -233,6 +310,9 @@ BODY="$OUT/body.md"
+     echo
+     echo 'The lane did not run to completion, so this row certifies nothing. Open'
+     echo 'the run and read the Hypatia job log; a missing grid is never a clean scan.'
++    echo 'A failed job here is an infrastructure or plumbing failure (a scanner that'
++    echo 'could not build, a findings file that would not validate, an upload refused),'
++    echo 'not a finding: no reporter in this lane returned a verdict.'
+   fi
+ } > "$BODY"
+ 
+@@ -260,7 +340,7 @@ if command -v jq >/dev/null 2>&1; then
+     '{schemaVersion: 1, label: "Fork governance", message: $m, color: $c}' > "$OUT/badge.json"
+ else
+   printf '{"schemaVersion":1,"label":"Fork governance","message":"%s","color":"%s"}\n' \
+-    "$(label_of "$overall")" "$(colour_for "$overall")" > "$OUT/badge.json"
++    "$(label_of "$overall" conformance)" "$(colour_for "$overall")" > "$OUT/badge.json"
+ fi
+ 
+ cat "$BODY"
+diff --git a/scripts/tests/fork-governance-render-test.sh b/scripts/tests/fork-governance-render-test.sh
+index cf433ef..90c6b8f 100755
+--- a/scripts/tests/fork-governance-render-test.sh
++++ b/scripts/tests/fork-governance-render-test.sh
+@@ -79,6 +79,42 @@ d="$TMP/c"; render "$d" --deed-result success --k9-result failure --k9-verdict g
+ check "k9 row is failing, not green" "grep -q '| K9-DEED conformance .* | 🔴 failing' '$d/body.md'"
+ check "overall badge is red" "grep -q '\"message\": \"failing\"' '$d/badge.json'"
+ 
++echo "== a failed job is not a finding (findings family) =="
++# The reported contradiction: a lane whose job failed while its gating rows
++# found nothing rendered "🔴 failing (job: failure) · advisory: 🟢 green",
++# which answers "did the job finish?" in the grammar of "what did it find?".
++d="$TMP/j1"; render "$d" --deed-result success --k9-result success --k9-verdict green \
++  --k9-report "$grid_k9" --hypatia-result failure --hypatia-verdict green \
++  --hypatia-gating "green:0:0" --hypatia-report "$grid_hyp"
++check "a failed findings job with a clean grid is orange, not red" \
++  "grep -q '| Hypatia verdict grid | 🟠 indeterminate (job: failure)' '$d/body.md'"
++check "the failing job is still named, not hidden" \
++  "grep -q '(job: failure)' '$d/body.md'"
++check "the conformance vocabulary word 'failing' does not leak into the findings row" \
++  "! grep -q '| Hypatia verdict grid | 🔴 failing' '$d/body.md'"
++check "a successful lane carries no (job:) note" \
++  "! grep -q '| Hypatia verdict grid | .*(job: success)' '$TMP/a/body.md'"
++
++d="$TMP/j2"; render "$d" --deed-result success --k9-result success --k9-verdict green \
++  --k9-report "$grid_k9" --hypatia-result failure --hypatia-verdict red \
++  --hypatia-gating "red:0:3" --hypatia-report "$grid_hyp"
++check "a known high finding outranks the job failure" \
++  "grep -q '| Hypatia verdict grid | 🔴 high findings (job: failure)' '$d/body.md'"
++check "the gating figures are shown beside the verdict" \
++  "grep -q '· gating: 🔴 red (0 critical, 3 high)' '$d/body.md'"
++
++echo "== findings-family labels are not conformance labels =="
++for pair in "blue:minor findings" "yellow:warnings" "purple:critical findings" "red:high findings" "green:clean"; do
++  st="${pair%%:*}"; want="${pair#*:}"
++  d="$TMP/lab-$st"; render "$d" --deed-result success --k9-result success --k9-verdict green \
++    --k9-report "$grid_k9" --hypatia-result success --hypatia-verdict "$st" \
++    --hypatia-report "$grid_hyp"
++  check "findings state $st labels as '$want'" \
++    "grep -q '| Hypatia verdict grid | .* $want' '$d/body.md'"
++done
++check "conformance green still labels as conformant" \
++  "grep -q '| K9-DEED conformance .* | 🟢 conformant' '$TMP/a/body.md'"
++
+ echo "== an unknown state word is indeterminate, never green =="
+ d="$TMP/d"; render "$d" --deed-result success --k9-result success --k9-verdict 'looks-fine' \
+   --k9-report "$grid_k9" --hypatia-result success --hypatia-verdict green --hypatia-report "$grid_hyp"
+@@ -116,7 +152,7 @@ render "$d" --deed-result success --k9-result success --k9-verdict green --k9-re
+   --hypatia-result success --hypatia-verdict green --hypatia-report "$grid_hyp" \
+   --hypatia-advisory "purple:4:1"
+ check "a green verdict stays green with 4 advisory criticals" \
+-  "grep -q '| Hypatia verdict grid | 🟢 conformant .* · advisory: 🟣 purple (4 critical, 1 high, not grading) |' '$d/body.md'"
++  "grep -q '| Hypatia verdict grid | 🟢 clean · advisory: 🟣 purple (4 critical, 1 high, not grading) |' '$d/body.md'"
+ check "the overall badge is green, not purple" "grep -q '\"message\": \"conformant\"' '$d/badge.json'"
+ check "the advisory counts are not folded into the row state" \
+   "! grep -q '| Hypatia verdict grid | 🟣' '$d/body.md'"

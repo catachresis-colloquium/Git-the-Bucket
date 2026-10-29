@@ -76,8 +76,17 @@ what the canon says (standards `docs/CONTRACTILE-DESCRIPTILE-VALIDATION.adoc`).
   downloads that artifact and posts `report.md` to the pull request under
   `<!-- verdict-grid:k9 regenerated on every run -->`, one comment per PR,
   updated in place. `badges` publishes `badge.json` to `badges/k9.json` on the
-  `governance-badges` branch on every push to `main`; the README badge reads it
-  through the shields endpoint.
+  `governance-badges` branch on a push to `main`, for repositories that opt in
+  (`gh variable set PUBLISH_BADGES --body true`); the template publishes without
+  asking. The README badge no longer depends on it: it points at this workflow's
+  own status badge, so a fresh repository needs no branch but its default.
++
+It publishes only when the rendered bytes change. Rewriting the file on every
+merge would give the branch a commit — and GitHub offers a _Compare & pull
+request_ banner on any branch with commits the default branch lacks — on every
+merge, for a branch that is never merged. `governance-badges` is exempt from
+`scripts/prune-branches.sh` for the same reason it cannot be merged: it is
+machine output, not work. See `docs/governance/BRANCH-HYGIENE.adoc`.
 * `hypatia-scan.yml` -> `verdict` job posts the Hypatia grid the same way
   (artifact `verdict-grid`, marker `<!-- verdict-grid:hypatia … -->`).
 

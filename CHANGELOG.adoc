@@ -10,6 +10,45 @@ https://semver.org/spec/v2.0.0.html[Semantic Versioning].
 
 ==== Fixed
 
+* A repository minted from this template no longer opens with a _Compare &
+  pull request_ banner on branches its owner never created. Two causes, both
+  removed:
+** the template itself carried merged work branches, and GitHub's *Include all
+  branches* box copies every one of them into the child as an unrelated
+  history (estate #203: a branch that cannot be merged into, or opened as a
+  pull request, arriving at creation). `scripts/prune-branches.sh` reports and
+  removes them (`just branch-hygiene` / `just prune-branches origin`), and
+  `estate-rules.yml` now fails on a stale branch in a template or pre-mint
+  tree — the only repositories whose branches a mint can inherit. Branches
+  younger than `--max-age-days` (7) are reported as warnings, so a head branch
+  deleted a minute after its merge does not fail CI;
+** `dogfood-gate.yml` published `badges/k9.json` to the `governance-badges`
+  branch on every push to `main`, giving it a commit — and therefore the same
+  banner — on every merge. It now publishes only when the rendered bytes
+  change, **and only for repositories that opt in** (`gh variable set
+  PUBLISH_BADGES --body true`). The job had no switch, so it created the branch
+  in every repository that pushed to `main`, every freshly minted one included,
+  and there was nothing to toggle: it is a workflow, not a repository setting;
+  `delete_branch_on_merge` cannot see a branch with no pull request; and editing
+  it in one repository was undone by the next mint. The template still
+  publishes without asking (detected by the `archetypes/` marker, the same one
+  `check-template-conformance.sh` uses). The README's K9 badge now points at the
+  Dogfood Gate workflow badge, so a fresh repository depends on no branch but
+  its own default; the shields verdict badge is one comment away for a
+  repository that opts in.
+* CodeQL and the Hypatia scan no longer fail on a *private* mint for a reason
+  that has nothing to do with the code. Code scanning is a public-repository
+  feature; on a private repository the SARIF upload is refused with "Advanced
+  Security must be enabled for this repository to use code scanning". The
+  estate mints private repositories by default, so both workflows now skip only
+  the publication step, say why in the job summary and an annotation, and keep
+  running the checks that do not need it (Hypatia's zero-critical gate is
+  unchanged). `CODE_SCANNING_ENABLED=true` as a repository variable restores
+  publication once Advanced Security is on.
+* `docs/governance/BRANCH-HYGIENE.adoc` names the three sources of that noise
+  (the creation checkbox, the template's own stale branches, the machine-owned
+  badge branch) and the checklist that leaves a new repository with one branch.
+
 * `repo-init` minting a repository created with GitHub's "Use this
   template" (measured on metadatastician/lintel, 2026-10-14):
 ** provenance recorded the CHILD's own HEAD as the template commit. The
@@ -40,6 +79,25 @@ https://semver.org/spec/v2.0.0.html[Semantic Versioning].
    upstream source, so the self-name pass leaves it alone.
 * `tests/e2e/use_template_mint_test.sh` (wired into estate-rules): the first
   CI job to run a full mint, with a negative control beside each check.
+
+* Every lane runs once. `dogfood-gate.yml` re-declared three jobs that
+  `empty-linter.yml`, `groove-check.yml` and `eclexiaiser-validate.yml` already
+  run on the same triggers under the same names, and `guix-policy.yml` and
+  `security-policy.yml` both called their only job `check`. A required status
+  context is a bare string, so a duplicate name is satisfied by whichever copy
+  reports first — a rename or path filter in one producer can strand a pull
+  request behind a context the other stopped producing. The standalone
+  workflows remain the producers; the two policy jobs are now `guix-policy`
+  and `security-policy`. `scripts/check-unique-job-names.sh` (14 controls,
+  wired into estate-rules and the proven suite) fails on the next duplicate,
+  which is a class `cicd-squabbler` cannot see at runtime: a second report
+  under one name looks like one lane reporting twice.
+* The repo deed is found by glob, not by the template's stem, in
+  `tests/workflows/governance_policy_test.sh`, and `.machine_readable/root-allow.txt`
+  and `docs/architecture/REPOSITORY-MAP.adoc` name the minted deed after
+  `repo-init` renamed it. Three checks failed in every minted repository —
+  including this one — because they had been written against the template's
+  name rather than the rule that the name is rewritten at mint.
 
 ==== Added
 
@@ -73,6 +131,20 @@ https://semver.org/spec/v2.0.0.html[Semantic Versioning].
   (wired into estate-rules) checks the merged lock with
   `check-lock-sync.sh`, and checks that the old clobber, a missing record
   and a conflicting record all fail.
+
+* `docs/proposals/hypatia-rules/`: the rule-identity work for Hypatia. A
+  registry of the 148 rule IDs the tree actually holds (plus 118 legacy
+  spellings mapped to canonical), a gate for alias / grammar / uniqueness /
+  catalogue freshness that is green on the tree as it stands, 26 controls, and
+  the ordered plan for closing the three clashes — `SC-###` (supply-chain rules
+  vs ingested OpenSSF checks), `PA###` (patterns, automerge rules and
+  `panicbot`) and `DOG-###` — with `META-RULE-PRECEDENCE` last, because
+  precedence arbitrates findings and cannot fix two rules sharing a name.
+  `AUDIT.adoc` records the same for the squabbler, the neural layer and the
+  gitbot fleet.
+* `docs/proposals/fork-governance/001-renderer-job-is-not-a-finding.patch`:
+  the renderer fix as a patch against `metadatastician/standards`, with the
+  spec section that states the rule it now follows.
 
 ==== Changed
 

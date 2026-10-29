@@ -4,10 +4,9 @@
 
 = GitTheBucket - Roadmap
 
-:toc:
-
 The journal of the project: milestones, blockers, and next actions. Phase and
-maturity are recorded in the repo deed; this file tracks the delivery journal.
+maturity are recorded in the repo deed; this file tracks the delivery
+journal.
 
 == Milestones
 
