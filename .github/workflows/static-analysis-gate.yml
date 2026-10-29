@@ -124,6 +124,13 @@ jobs:
           path: panic-attack-findings.json
           retention-days: 90
 
+      - name: Upload pons-asinorum findings
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: pons-asinorum-findings
+          path: ${{ runner.temp }}/pons-report.json
+          retention-days: 90
+
       - name: Fail on critical findings
         if: steps.assail.outputs.critical != '0' && steps.assail.outputs.critical != ''
         env:
@@ -345,6 +352,12 @@ jobs:
         with:
           name: hypatia-findings
           path: findings/
+      - name: Download pons-asinorum findings
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        continue-on-error: true
+        with:
+          name: pons-asinorum-findings
+          path: findings/
       - name: Download bridge report
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         continue-on-error: true
@@ -362,8 +375,9 @@ jobs:
           mkdir -p findings
           PA_FILE="findings/panic-attack-findings.json"
           HYP_FILE="findings/hypatia-findings.json"
+          PONS_FILE="findings/pons-asinorum-findings.json"
 
-          for f in "$PA_FILE" "$HYP_FILE"; do
+          for f in "$PA_FILE" "$HYP_FILE" "$PONS_FILE"; do
             if [ ! -s "$f" ] || ! jq empty "$f" 2>/dev/null; then
               echo "[]" > "$f"
             fi
@@ -371,6 +385,7 @@ jobs:
 
           jq '[.[] | . + {"scanner": "panic-attack"}]' "$PA_FILE" > "$RUNNER_TEMP/pa-tagged.json"
           jq '[.[] | . + {"scanner": "hypatia"}]'      "$HYP_FILE" > "$RUNNER_TEMP/hyp-tagged.json"
+          jq '[.[] | . + {"scanner": "pons-asinorum"}]' "$PONS_FILE" > "$RUNNER_TEMP/pons-tagged.json"
 
           BRIDGE_FILE="findings/bridge-report.json"
           if [ ! -s "$BRIDGE_FILE" ] || ! jq empty "$BRIDGE_FILE" 2>/dev/null; then
@@ -385,6 +400,7 @@ jobs:
             --arg ts     "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
             --slurpfile pa     "$RUNNER_TEMP/pa-tagged.json" \
             --slurpfile hyp    "$RUNNER_TEMP/hyp-tagged.json" \
+            --slurpfile pons   "$RUNNER_TEMP/pons-tagged.json" \
             --slurpfile bridge "$BRIDGE_FILE" \
             '{
               schema_version: "1.1.0",
@@ -393,7 +409,7 @@ jobs:
               ref: $ref,
               run_id: $run_id,
               timestamp: $ts,
-              findings: ($pa[0] + $hyp[0]),
+              findings: ($pa[0] + $hyp[0] + $pons[0]),
               patch_bridge: $bridge[0]
             }' > findings/unified-findings.json
 

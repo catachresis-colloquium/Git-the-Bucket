@@ -126,9 +126,13 @@ jobs:
           (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
           && !(github.event.repository.private == false || vars.CODE_SCANNING_ENABLED == 'true')
         run: |
-          echo "::warning title=Code scanning unavailable::This is a private repository without GitHub Advanced Security, so the SARIF was not published. The scan ran, and its zero-critical gate still applies. Enable Advanced Security and set the repository variable CODE_SCANNING_ENABLED=true to publish alerts."
-          echo "### Code scanning: not available on this repository" >> "$GITHUB_STEP_SUMMARY"
-          echo "Private repository without Advanced Security — SARIF not published." >> "$GITHUB_STEP_SUMMARY"
+          echo "SARIF retained locally — code scanning unavailable on this private repository."
+          {
+            echo "### Hypatia: SARIF retained (not published)"
+            echo ""
+            echo "Code scanning on a private repository requires GitHub Advanced Security."
+            echo "Set the repository variable `CODE_SCANNING_ENABLED=true` once it is enabled."
+          } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Enforce zero critical Hypatia findings
         env:

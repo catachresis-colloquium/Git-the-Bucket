@@ -1,0 +1,54 @@
+// SPDX-License-Identifier: MPL-2.0
+// Copyright (c) 2026 Jonathan D.A. Jewell <j.d.a.jewell@open.ac.uk>
+// SPDX-FileCopyrightText: 2026 Jonathan D.A. Jewell (hyperpolymath)
+
+= .git-private-farm — Private Scanner & GitBot Configuration
+
+This directory holds private, repository-scoped configuration for the Hypatia
+neurosymbolic scanner, the panic-attack assail tool, the pons-asinorum deep
+recon tool, and the gitbot-fleet report-back system. It is intentionally
+outside the public estate contract: `.git-private-farm/` is gitignored and
+never committed, so each installation maintains its own scanner rules, meta
+rules, and GitBot enrolment overrides.
+
+== Directory Layout
+
+[cols="1,3"]
+|===
+| Path | Purpose
+
+| `rules/hypatia-rules.toml`
+| Hypatia rule sequencing and enable/disable matrix per rule module.
+
+| `meta/hypatia-meta-rules.toml`
+| Meta rules that resolve clashes between Hypatia rule modules, define
+  precedence ordering, and specify conflict-resolution behaviour.
+
+| `scanners/panic-attack-config.toml`
+| Panic-attack assail configuration: severity thresholds, suppressed
+  weak-point classes, assail scope.
+
+| `scanners/pons-asinorum-config.toml`
+| Pons-asinorum deep recon configuration: evidence classes, speculative
+  finding handling, severity mapping.
+
+| `gitbots/fleet-config.toml`
+| GitBot fleet configuration: which bots are enrolled, report-back
+  thresholds, enrolment reason text.
+
+|===
+
+== Rule Sequencing Principle
+
+Hypatia rule modules execute in the order declared in
+`rules/hypatia-rules.toml`. When two modules produce findings on the same
+path, `meta/hypatia-meta-rules.toml` determines which finding wins:
+
+1. More specific path match beats less specific.
+2. Higher precedence module beats lower precedence.
+3. Critical severity always reports, regardless of module precedence.
+4. If two findings have equal specificity, precedence, and severity, the
+   later-declared module wins (last-write-wins for tie-breaking).
+
+This ordering prevents duplicate and clashing findings from appearing in the
+Hypatia verdict grid.

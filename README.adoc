@@ -39,138 +39,74 @@ token with your project's details, then delete this admonition. Until you do, th
 
 == What this is
 
-A new repository scaffolded from the *Rhodium Standard Repository (RSR)* template:
-a batteries-included starting point that ships with CI/CD, machine-readable project
-metadata, an AI-agent gatekeeper protocol, a formally-typed ABI/FFI seam
-(Idris2 + Zig), container and reproducible-build scaffolding, and governance
-infrastructure — all wired and passing the RSR validators on day one.
+GitTheBucket is a cooperative, gamified moderation and containment layer for
+a Git forge. Its central metaphor is deliberate: *you put junk in a bucket.
+You do not vaporize people.* Dumping the bucket is a team action. Splash on a
+civilian and the bucket dumps on you (ecto, 72h, probation).
 
-Replace this section with a description of *your* project once initialised.
+The system is split into three modes, and that split is the whole design:
+
+[cols="1,3,2",options="header"]
+|===
+| Mode | Metaphor | Touches the forge?
+
+| The Range (sandbox + replay of Ecto mirrors)
+| Space Invaders / Arkanoid cabinet — shoot, bounce, farm dopamine
+| never
+
+| The War Room (enrolled commanders, live stream)
+| Missile Command + Ghostbusters radar — tag, contain, vote, spare
+| only after quorum + Gate
+
+| The Court (commit hook)
+| not a game; audit, cooldown, probation — boring on purpose
+| yes
+|===
+
+Fast, dopamine mechanics go on the Range. Anything that can hurt a real
+account must feel like moving a city in Missile Command, not eating a pellet.
+The only write path to the forge is the Court commit hook, reached only after
+independent tags hit quorum and at least one non-author Advocate has spared or
+challenged.
+
+== Topics
+
+git-the-bucket, forge-moderation, cooperative-moderation, gamification,
+missile-command, war-room, steward-score, bucket-bar, quorum-consensus,
+paxos, minikanren, elixir, phoenix-liveview, ecto, sqlite, anti-griefing,
+sandbox-training-range, contributor-veto, forge-gate, open-source-forge
 
 == Quick start
 
 [source,bash]
 ----
-# 1. Create a repo from this template (or clone it), then from the repo root:
-just repo-init                # interactive bootstrap: fills every {{PLACEHOLDER}}
+# 1. Install dependencies (Elixir/Erlang via mise)
+mise install
 
-# 2. See the available tasks:
-just                     # lists all phases (build, test, validate, audit, ...)
+# 2. Set up the database (SQLite, file-based, no server process)
+MIX_ENV=test mix ecto.create
+MIX_ENV=test mix ecto.migrate
 
-# 3. Check the repo still satisfies the RSR shape:
-just validate            # structure + metadata checks
+# 3. Run the ethical load-bearing wall tests first
+mix test test/git_the_bucket/game/
+
+# 4. Start the War Room dashboard (Phoenix LiveView)
+mix phx.server
 ----
-
-`just repo-init` prompts for the project name, owner, author, licence contact, and the
-other values listed in `.machine_readable/ai/PLACEHOLDERS.adoc`, substitutes them
-across the tree, validates the result, and (if available) runs the `k9-svc` checks.
-
-[[ai-install]]
-== AI-Assisted Installation (Recommended)
-
-=== Just say it
-
-Say this to any AI assistant that can read a URL and run commands (or give you
-commands to paste):
-
-[source,text]
-----
-Create a new repository from https://github.com/hyperpolymath/rsr-template-repo
-----
-
-The URL is the key: it leads the assistant to
-link:docs/AI_INSTALLATION_GUIDE.adoc[`docs/AI_INSTALLATION_GUIDE.adoc`], the
-complete step-by-step recipe. The assistant checks your system, installs the
-prerequisites, instantiates the template with `just repo-init`, and verifies the
-result with `just doctor`.
-
-* "Set up rsr-template-repo so I can work on the template itself — https://github.com/hyperpolymath/rsr-template-repo"
-* `./launcher.sh --ai-setup` (or `just ai-setup`) prints the line and the guide path.
-
-=== What you will be asked
-
-. Your operating system (Linux, macOS, or Windows via WSL2).
-. The new project's name, owner, author and licence contact (the values listed in
-  `.machine_readable/ai/PLACEHOLDERS.adoc`).
-. To confirm the privacy notice below.
-
-=== Privacy and security
-
-[IMPORTANT]
-====
-Setting up rsr-template-repo clones this repository and installs its developer
-tools per-user with mise (no administrator rights, nothing sent anywhere).
-`just repo-init` rewrites files only inside the new checkout; it creates no
-remote repository and pushes nothing until you do.
-====
-
-=== Minting without a terminal
-
-Agents and CI can mint non-interactively: set `RSR_NON_INTERACTIVE=1` and pass
-the answers as environment variables named like the prompts' variables in
-`build/just/repo-init.just` (`PROJECT_NAME`, `REPO`, `OWNER`, `AUTHOR` and
-`AUTHOR_EMAIL` are required; any other answer left unset is blank or takes its
-default). Piping the answers to stdin in prompt order also works.
-
-=== Troubleshooting
-
-Run `just doctor`; each FAIL carries a code explained in
-link:docs/SETUP.adoc#troubleshooting[`docs/SETUP.adoc` §Troubleshooting], and
-`just heal` applies the automatic fixes. Prefer to do it yourself? The full
-manual route is link:docs/SETUP.adoc[`docs/SETUP.adoc`]; developers and
-maintainers can brief an AI with `just ai-warmup dev` / `just ai-warmup maintainer`.
-
-== What you get
-
-* *Machine-readable metadata* (`.machine_readable/descriptiles/`) — `STATE`, `META`,
-  `ECOSYSTEM`, `PLAYBOOK`, `AGENTIC`, `NEUROSYM`, `CLADE`, and `anchors/ANCHOR`,
-  in deed, so tools and agents can read the project's state and boundaries.
-* *AI gatekeeper protocol* — `rsr-template-repo_chora.deed` (the repo deed) is the
-  universal entry point that tells an AI agent how to work in this repo before it
-  touches anything; it carries the AI allocation policy and the ply directory tree.
-* *Typed ABI/FFI seam* — `src/interface/Abi/` (Idris2 type + layout proofs) over
-  `src/interface/ffi/` (Zig implementation), with generated C headers.
-* *CI/CD* — GitHub Actions for quality, security (CodeQL, Scorecard, secret
-  scanning), multi-forge mirroring, and RSR anti-pattern enforcement.
-* *Supply-chain & reproducibility* — container layering (stapeln), Guix shells,
-  SBOM, and signing hooks.
-* *Governance* — `GOVERNANCE.adoc`, `MAINTAINERS.adoc`, `.github/` community health
-  files, and a release `AUDIT.adoc` gate.
-
-== Repository map
-
-The authoritative map is generated, so it cannot drift from the tree:
-link:docs/architecture/REPOSITORY-MAP.adoc[docs/architecture/REPOSITORY-MAP.adoc]
-(regenerate with `just repo-map`; CI fails if it is stale).
-
-The short version:
-
-[cols="1,3"]
-|===
-| Path | What lives there
-
-| `README.adoc`, `CLAUDE.md` | Start here - humans and AI agents respectively.
-| `src/`, `tests/`           | The code and its tests.
-| `docs/`                    | Human documentation, including the full map above.
-| `.machine_readable/`        | Manifests, contractiles and policies that tools read.
-| `build/`, `Justfile`       | Every task runs through `just`; phases live in `build/just/`.
-| `ci/`, `.github/`          | CI configuration; GitHub reads `.github/` and no other path.
-|===
 
 == Where to go next
 
-* link:docs/architecture/REPOSITORY-MAP.adoc[The repository map] — generated; what every directory is for.
-* link:docs/EXPLAINME.adoc[EXPLAINME] — the engineering deep-dive: how the pieces actually work.
-* link:docs/AFFIRMATION.adoc[AFFIRMATION] — the dated, signed honesty snapshot of the repo's true state.
-* link:docs/AUDIT.adoc[AUDIT] — the release audit gate.
-* link:docs/AI_INSTALLATION_GUIDE.adoc[AI installation guide] — for agents instantiating this template.
-* link:.machine_readable/ai/PLACEHOLDERS.adoc[PLACEHOLDERS] — the full placeholder reference.
+* link:docs/EXPLAINME.adoc[EXPLAINME] — how the pieces work, Paxos/Minikanren,
+  and why we made the engineering choices we did.
+* link:docs/ARCHITECTURE.adoc[ARCHITECTURE] — the three-mode split, module map,
+  and containment invariants.
+* link:docs/ROADMAP.adoc[ROADMAP] — milestones, blockers, and next actions.
+* link:docs/GOVERNANCE.adoc[GOVERNANCE] — roles, ethics, and circuit-breaker
+  governance.
+* link:docs/AFFIRMATION.adoc[AFFIRMATION] — the dated, signed honesty snapshot.
 
 == Licence
 
 Code, configuration and scripts are link:LICENSE[Mozilla Public License 2.0]
 (`MPL-2.0`); prose documentation is `CC-BY-SA-4.0`. Both texts live in
 `LICENSES/`, and per-file `SPDX-License-Identifier` headers are authoritative.
-The GitHub-detected licence is MPL-2.0 (the root `LICENSE`). Long-term
-attribution uses Quantum-Safe Provenance — see
-link:docs/legal/EXHIBIT-B-QUANTUM-SAFE.txt[the Quantum-Safe Provenance exhibit].

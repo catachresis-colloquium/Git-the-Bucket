@@ -12,6 +12,17 @@
 # lib/hypatia/scanner_suppression.ex — do not duplicate them here. Each entry
 # below carries a stated reason. Prefer fix-the-code or an inline directive
 # over an entry here; this file is for whole-file/directory exemptions.
+#
+# Sequencing: entries are applied in file order. Later entries can override
+# earlier ones for the same path. The meta rules in
+# .git-private-farm/meta/hypatia-meta-rules.toml take precedence over any
+# exemption here when two rule modules clash on the same path.
+#
+# Exemption precedence (lowest to highest):
+#   1. built-in defaults (lib/hypatia/scanner_suppression.ex)
+#   2. this file (.hypatia-ignore, file order)
+#   3. .git-private-farm/rules/hypatia-rules.toml (module enable/disable)
+#   4. .git-private-farm/meta/hypatia-meta-rules.toml (clash resolution)
 
 # ─── build/docs-seed/ describes DOWNSTREAM repos, not this one ─────────────
 #

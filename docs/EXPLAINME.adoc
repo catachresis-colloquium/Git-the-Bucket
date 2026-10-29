@@ -1,118 +1,175 @@
 // SPDX-License-Identifier: CC-BY-SA-4.0
-// Copyright (c) Jonathan D.A. Jewell <j.d.a.jewell@open.ac.uk>
-= RSR Template Repo - Explainme
-image:https://img.shields.io/badge/License-MPL_2.0-blue.svg[License: MPL-2.0,link="https://opensource.org/licenses/MPL-2.0"]
+// Copyright (c) 2026 Jonathan D.A. Jewell <j.d.a.jewell@open.ac.uk>
+// SPDX-FileCopyrightText: 2026 Jonathan D.A. Jewell (hyperpolymath)
 
+= GitTheBucket - EXPLAINME
 :toc:
-:icons: font
+:toclevels: 2
 
-This file explains how the key template claims map to real files.
+This file explains how the key claims map to real files, where everything goes,
+and why we made the engineering choices we did. It is the engineering
+deep-dive: descriptive, mechanistic, and honest about trade-offs.
 
-== Central Session Protocol Authority
+== What this is, and how it works
 
-Claim:
-Session protocols are centrally maintained and not duplicated in this template.
+GitTheBucket is a cooperative moderation and containment layer for a Git forge.
+The core claim is that containment can be made cooperative, precise, and boring
+rather than fast and fun. Restraint and dissent are rewarded; volume and false
+positives are punished; the system fails closed.
 
-How this is implemented:
+== Where stuff goes
 
-* The local dispatcher (`session/dispatch.sh`) maps canonical commands to central
-  protocol paths in `standards/3-practice/session-management-standards`.
-* Local files (`session/custom-checks.k9`, `session/local-hooks.sh`,
-  `coordination.k9`) are integration-only.
+[cols="1,3"]
+|===
+| Path | What lives there
 
-Caveat:
+| `lib/git_the_bucket/game/steward_score.ex`
+| Pure scoring functions + Ecto schema for the append-only `steward_events`
+  ledger. The ethical load-bearing wall. Formula:
+  `3·TP + 5·civilian_spared_on_dissent + 4·hatch_graduation + 2·drift_flag +
+  1·clean_shift − 10·FP − 50·unilateral − 2·cooldown_violations`
 
-* If `SESSION_STANDARDS_DIR` is unset and no adjacent standards checkout exists,
-  the dispatcher records the command but cannot resolve central checklist paths.
+| `lib/git_the_bucket/game/bucket_bar.ex`
+| Shared integrity bar (Missile Command cities). Any false positive against a
+  `contributor_veto` drops the bar. At zero, the circuit opens and everyone
+  goes to the Range until cooldown.
 
-== Canonical Command Surface
+| `lib/git_the_bucket/gamification/score_engine.ex`
+| Bounded GenServer that splits scoring into real (post-quorum) vs simulated
+  (sandboxed “Dennis” users). Max multiplier bounded at 5.0.
 
-Claim:
-Template bindings align to one canonical command model.
+| `lib/git_the_bucket/war_room/action.ex`
+| Server-enforced ballot handling. `commander_id` comes from the session,
+  never the client. Roles: Scout, Spotter, Advocate, Ratifier, Range Marshal.
+  Advocate gate: a proposal cannot arm without ≥1 spare/challenge from a
+  non-author ratifier.
 
-How this is implemented:
+| `lib/git_the_bucket/sandbox/manager.ex`
+| `check_and_simulate/3`. Routes to real or simulated paths. Sandboxed users
+  see identical UI but get simulated results only; zero effect on the forge
+  or global leaderboard. 72 clean-hour rehabilitation threshold.
 
-* `Justfile` provides thin aliases (`intake-repo`, `checkpoint-change`,
-  `verify-maintenance`, `verify-substantial`, `verify-release`, `close-planned`,
-  `close-urgent`, `recover-repo`, `handover-*`).
-* Every alias calls `session/dispatch.sh` with canonical verb-object pairs.
+| `lib/git_the_bucket/forge/gate.ex`
+| The commit hook. The only write path to the forge. Boring on purpose:
+  audit, cooldown, probation.
 
-Caveat:
+| `lib/git_the_bucket/range/router.ex`
+| `absorb_vote/2` only. Never touches `Forge.Client`. Range points never leave
+  the sandbox.
 
-* Recipes are wrappers only. They do not replace protocol content from
-  the central standards repo.
+| `lib/git_the_bucket/war_room/live/dashboard_live.ex`
+| Phoenix LiveView radar stream of blips from `FollowerSnapshot` (mirrors
+  only). Compound factors per blip, never a single screaming metric.
+  Contributor-veto blips wear a hard “city” sprite and cannot be armed.
 
-== Runtime State Is Local
+| `priv/repo/migrations/`
+| Ecto migrations for SQLite (`steward_events`, `bucket_bar_state`,
+  `leaderboard_entries`, `audit_log`).
 
-Claim:
-Session state is per-repository runtime output, not standards text.
+| `test/git_the_bucket/game/`
+| ExUnit tests for `StewardScore` and `BucketBar`. Volume does not win;
+  dissent-on-smear wins; sandbox tags do not increment live steward.
+|===
 
-How this is implemented:
+== Paxos and Minikanren: how they work here
 
-* `session/dispatch.sh` writes command and continuity-core capture stubs to
-  `.session/LAST-CANONICAL-COMMAND.md` in the target repository path.
+The original design describes quorum, advocate gates, and fail-closed
+circuit-breaking. Those are consensus problems. GitTheBucket addresses them
+with two layers:
 
-Caveat:
+=== Paxos-style consensus (quorum + advocate gate)
 
-* Runtime files are intentionally lightweight and require human/agent completion.
+War Room tags are ballots, not API calls. A wave arms only when:
 
-== Template Token Policy
+1. Independent tags hit quorum (the author’s own tag does not count).
+2. At least one enrolled Advocate (non-author ratifier) has spared or
+   challenged — the devil’s-advocate rule that blocks a 3-person lockstep
+   club from a silent wipe.
 
-Claim:
-Placeholders are explicit template content until initialization.
+This is a lightweight Paxos-style consensus over the bucket state:
 
-How this is implemented:
+* **Proposers** — Spotters who tag “junk”.
+* **Acceptors** — enrolled commanders whose independent tags form a quorum.
+* **Learners** — the War Room LiveView and `BucketBar`, which observe the
+  committed cluster commit and update shared integrity.
 
-* `README.adoc` and bootstrap recipes keep `{{TOKEN}}` placeholders visible.
-* `just init` performs token replacement.
+The commit itself flows through `Forge.Gate` (the Court), which is the single
+serialised decision point — equivalent to a Paxos leader/coordinator. If the
+bucket integrity bar reaches zero, the circuit opens: fail closed, everyone
+goes to the Range.
 
-Caveat:
+=== Minikanren (Brain.Engine)
 
-* Uninitialized placeholders must not be treated as project-specific truth.
+The Scout role runs the brain over mirrors and raises drift flags. This is
+driven by a miniKanren-style relational logic engine (`Brain.Engine`) that:
 
-== Dependency Updates (Dependabot)
+* Caps facts and answers per query (bounded, no unbounded growth — unlike
+  Snake’s tail).
+* Returns compound factors per blip, never a single screaming metric.
+* Produces drift alerts (UFOs in the Missile Command metaphor) that freeze
+  tightening rather than inviting a shot.
 
-Claim:
-Dependency bumps land fast and safely, without manual chasing.
+Minikanren is chosen because follower analysis is inherently relational:
+account age, tagging velocity, co-appearance with known maintainers, contributor-
+veto status, historical false-positive rate. A logic program can express these
+relations declaratively and be bounded by answer caps, which keeps the Scout
+from drifting into heuristic obesity.
 
-How this is implemented:
+== Engineering choices, justified
 
-* `dependabot.yml` watches the Dependabot-supported ecosystems the estate
-  actually uses: `github-actions`, `cargo`, `mix` (Elixir), `docker`.
-* `dependabot-automerge.yml` auto-merges *every* bump (patch/minor/major,
-  security or routine) **once the required checks are green** — a broken bump
-  fails CI and stays open (you get an email); it never lands on a red `main`.
+=== Elixir on the BEAM
 
-Caveat:
+Pure functions, lightweight processes, and OTP supervision fit a system that
+must remain available while failing closed. The domain core
+(`StewardScore`, `BucketBar`, `ScoreEngine`) is pure Elixir, tested with plain
+ExUnit, and has no native dependencies.
 
-* Dependabot has **no  or Bun ecosystem**, and `pnpm` only rides under the
-  `npm` ecosystem (itself banned). For this -first estate Dependabot cannot
-  watch the runtime dependencies; the `npm`/`pip` entries are retained only for
-  transitional/legacy manifests and are otherwise inert.  dependency
-  currency is managed via `.json`/`.lock`, not Dependabot.
-* Do **not** add Dependabot as a ruleset *bypass* actor: that lets bumps skip
-  the required checks (secret-scanning, SAST), removing the safety gate and the
-  "it broke" signal. Auto-merge-on-green gives fast merges without it.
+=== Ecto + SQLite (not Postgres, not PGLite)
 
-== Julia Registry Packages — Standalone Repo Requirement
+SQLite is file-based, serverless, and pairs with Ecto via `sqlitex` /
+`ecto_sqlite3`. It gives us migrations, changesets, and relational queries
+without operating a Postgres process. PGLite is WebAssembly PostgreSQL built
+for browsers and Node; it has no first-class Ecto adapter and would force a
+WASM/Node boundary inside the BEAM for no benefit. SQLite is the right MVP
+store; if the shared BucketBar later outgrows single-node SQLite, the same
+Ecto schemas migrate to Postgres with minimal change.
 
-Claim:
-If this template is used to create a Julia package, it must remain a standalone repository registered with the Julia package registry.
+=== No NIFs, no FFIs, no ABIs in the core
 
-How this is implemented:
+`StewardScore`, `BucketBar`, and `ScoreEngine` must be pure, auditable, and
+crash-isolated. A NIF can bring down the whole VM. The Zig-based
+unified-api-adapter (and Idris2 ABI behind it, if needed) lives strictly at
+the edge, exposed to Elixir via a Port or localhost HTTP boundary. It never
+touches the ethical load-bearing wall.
 
-* Julia's package registry (General.jl or other) expects each package to be a standalone GitHub repository with `Project.toml` at the repository root.
-* Installation via `Pkg.add()`, dependency resolution, and automated CI/CD all depend on this canonical structure.
+=== LiveView for the War Room; static JS Canvas for the Range
 
-Caveat:
+The War Room is a radar with an arcade skin, not a 60fps ROM hack. Phoenix
+LiveView is the right tool: server-rendered blips, tag/spare buttons, role
+badge from session. The Range cabinet is a real-time game loop (shoot, bounce,
+farm dopamine) and belongs in a static JS/HTML5 Canvas widget that talks only
+to `Sandbox.Router.absorb_vote/2`. It cannot propose, and it cannot touch the
+forge.
 
-* Do NOT move this repository into a monorepo or subdirectory, as this breaks registry registration and package discoverability.
-* Julia packages published to a registry must each remain a standalone top-level repository (registry registration and package discovery require it).
-* Non-registry Julia packages can be organized differently if they are not published to any registry.
+=== Containment invariants (the lines we do not cross)
 
+1. Range points never touch `Forge.Client`.
+2. War Room writes happen only after quorum + Advocate gate.
+3. `commander_id` comes from the session, never the client.
+4. Contributor-veto blips cannot be armed; shots against them fizzle in the UI.
+5. False positives are asymmetric and expensive (−10 steward, bar drops,
+   circuit opens at zero).
+6. Sandboxed users see identical UI but get simulated results only.
+7. The Court is the only forge write path, and it is boring on purpose.
 
-== License
+== Caveats
 
-This project is licensed under the Mozilla Public License, v. 2.0. See the `LICENSE` file for details.
-
-SPDX-License-Identifier: CC-BY-SA-4.0
+* SQLite single-node concurrency: the shared BucketBar handles many readers
+  but one writer at a time. Multi-node War Room deployment requires migration
+  to Postgres.
+* Paxos here is lightweight and application-specific, not a replicated state
+  machine. `Forge.Gate` is the serialisation point; it is not a general
+  consensus cluster.
+* MiniKanren integration (`Brain.Engine`) is assumed to exist in the host
+  environment; this repo provides the Ecto ledger and scoring boundary around
+  it.

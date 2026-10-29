@@ -1,0 +1,46 @@
+# SPDX-License-Identifier: MPL-2.0
+# Panic-attack assail configuration.
+#
+# These settings control the panic-attack assail scanner that runs in the
+# static-analysis-gate.yml `panic-attack-assail` job.
+
+[scanner]
+name = "panic-attack"
+version_pin = "b5530834a839734d1d181bfe6edb0d43d4233cf4"
+binary = "panic-attack"
+enabled = true
+
+[assail]
+# Scope: scan the repository root
+scope = "."
+output_format = "json"
+exit_zero = true
+
+# Severity thresholds for gate decisions
+fail_on_critical = true
+fail_on_high = false
+fail_on_medium = false
+fail_on_low = false
+
+# Suppressed weak-point classes (these findings are filtered out before
+# gate evaluation)
+suppressed_weak_points = []
+
+# Assail intensity: low | medium | high
+intensity = "medium"
+
+# Axes to stress: cpu, memory, disk, network
+axes = ["cpu", "memory", "disk", "network"]
+
+# Report output path (relative to repo root)
+report_path = "panic-attack-findings.json"
+
+# ── Integration with fork governance ─────────────────────────────────────
+
+# When true, panic-attack findings are deposited to the unified-findings
+# artifact for consumption by the gitbot-fleet report-backs and the
+# fork-governance verdict grid.
+deposit_to_unified = true
+
+# The fleet reporter name used in the fork governance grid
+fleet_reporter = "panicbot"

@@ -1,65 +1,118 @@
-= Governance
+// SPDX-License-Identifier: CC-BY-SA-4.0
+// Copyright (c) 2026 Jonathan D.A. Jewell <j.d.a.jewell@open.ac.uk>
+// SPDX-FileCopyrightText: 2026 Jonathan D.A. Jewell (hyperpolymath)
+
+= GitTheBucket - Governance
+:toc:
+:toclevels: 2
 
 == Overview
 
-This project is governed by the following principles and structures to ensure transparent, inclusive, and effective decision-making.
+Governance here is not about voting on features. It is about containing the
+tool so it cannot become a griefing weapon. The three modes (Range, War Room,
+Court) carry different governance regimes, and the boundaries between them are
+invariants, not suggestions.
 
-== Roles and Responsibilities
+== Roles (co-op, because solo heroes become griefers)
 
-=== Maintainers
+| Role | Responsibility | Can propose waves? | Can vote live? | Touches the forge?
 
-Maintainers are responsible for:
+| Scout | Runs the Brain over mirrors; raises drift flags | No | No | No |
+| Spotter | Tags junk | No | No | No |
+| Advocate | Required spare / challenge; blocks lockstep clubs | No | Yes | No |
+| Ratifier | Aye / nay on armed proposals | No | Yes | No |
+| Range Marshal | Sees ecto players; cannot vote live | No | No | No |
 
-* Reviewing and merging pull requests
-* Managing releases and versioning
-* Ensuring code quality and standards
-* Triaging issues and bug reports
-* Community engagement and support
+No role unlocks “more destructive weapons.” Progression is better instruments:
+clearer factor breakdowns, longer replay windows.
 
-=== Contributors
+== Ethical constraints (non-negotiable)
 
-Contributors are expected to:
+1. **Range points never touch `Forge.Client`.** The Range is a sandboxed
+   replay cabinet.
+2. **War Room writes happen only after quorum + Advocate gate.** No solo
+   hero, no 3-person lockstep club.
+3. **`commander_id` comes from the session, never the client.** Prevents
+   spoofing.
+4. **Contributor-veto blips cannot be armed.** Shots against them fizzle in
+   the UI and never enter `propose`.
+5. **False positives are asymmetric and expensive.** −10 steward, bucket bar
+   drops, circuit opens at zero.
+6. **Sandboxed users see identical UI but get simulated results only.** No
+   active retaliation, no external effects, no griefing vectors.
+7. **The Court is the only forge write path.** It is boring on purpose:
+   audit, cooldown, probation.
 
-* Follow the code of conduct
-* Submit well-documented pull requests
-* Write tests for new functionality
-* Maintain existing tests
-* Update documentation as needed
+== Scoring governance
 
-== Decision Making
+Individual K/D is banned. The shared bar is bucket integrity (Missile Command
+cities). Individual stats are stewardship, published as ranks not points.
 
-=== Minor Changes
+[source,text]
+----
+steward = 3·true_positive
+        + 5·civilian_spared_on_dissent
+        + 4·hatch_graduation_handled
+        + 2·drift_flag_that_matched
+        + 1·clean_shift
+        − 10·false_positive        # asymmetric, on purpose
+        − 50·unilateral_attempt    # even if it failed
+        − 2·target_cooldown_violations
+----
 
-* Can be made by any maintainer
-* Include bug fixes, documentation updates, dependency updates
+Volume is not in the formula. A shift tagging nothing and sparing two smears
+can outrank a 200-tag rampage.
 
-=== Major Changes
+Leaderboard rules:
 
-* Require discussion in issues or pull requests
-* Include new features, architectural changes, API changes
-* Need approval from at least 2 maintainers
+* Team F1 for the week, or nothing.
+* No daily streak for blocks.
+* No battle pass that requires N waves.
+* Precision below a floor hides you from the board (you went to the Range,
+  not the Hall).
+* Collusion monitor logs lockstep; it is not converted into a bounty.
+  Bounties on teammates are a witch machine.
 
-=== Breaking Changes
+== Circuit-breaker governance
 
-* Require RFC (Request for Comments) process
-* Need approval from majority of maintainers
-* Must include migration guide
+The BucketBar is shared integrity. When `bucket_integrity == 0`:
 
-== Code of Conduct
+1. The circuit opens immediately (fail closed).
+2. Everyone goes to the Range until cooldown.
+3. No live writes are possible until the bar is restored through the Court
+   process (audit, cooldown, probation).
 
-All participants are expected to follow our Code of Conduct. Violations can be reported to the maintainers.
+The breaker is the same fail-closed principle already used elsewhere in the
+estate. It is not subject to override by quorum.
 
-== Communication
+== Sandboxing and rehabilitation
 
-* *Issues*: For bug reports and feature requests
-* *Discussions*: For questions and general discussion
-* *Pull Requests*: For code contributions
+Abusers (“Dennis the Menace” players) enter Training Range mode. The LiveView
+looks identical — same waves, same explosion animations, same score feedback —
+but `Sandbox.Manager` returns simulated results only. Their actions have zero
+(or absurdly multiplied) impact on the real forge or global leaderboard.
 
-== Licensing
+Rehabilitation requires the 72 clean-hour mathematical threshold. There is no
+early release by vote.
 
-All contributions are made under the terms of the repository's LICENSE file.
-By submitting a pull request, you agree to license your contributions accordingly.
+== Decision rights
 
----
+| Decision | Who decides | Appeal path
 
-_Last updated: 2026-07-18_
+| Scoring formula changes | Maintainer + estate standards | None (formula is invariant)
+| New War Room roles | Maintainer | Governance issue in estate repo
+| Circuit-breaker threshold | Maintainer | None (fail-closed invariant)
+| Sandbox / rehabilitation policy | Maintainer | Estate ethics review
+| Forge.Gate integration with external forge | Maintainer | Security review
+
+== Amendment process
+
+These governance rules are contractiles (k9 contracts), not casual policy.
+Changes require:
+
+1. A proposal in the estate standards repo.
+2. Positive and negative tests proving the change does not weaken containment.
+3. A signed commit over the amended k9 contract.
+
+Do not hand-convert or amend these rules in bulk. Conversion and amendment go
+through the estate’s canonical process.
