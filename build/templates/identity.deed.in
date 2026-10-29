@@ -9,7 +9,7 @@
   ;     uuid5(namespace = URL, name = the header :repo-uuid string)
   ; and anyone can recompute it (gv-clade-index:
   ; docs/SPEC-clade-verisim-portal.adoc §Identity Model):
-  ;     uuidgen --sha1 --namespace @url --name "{{FORGE}}/{{OWNER}}/{{REPO}}"
+  ;     uuidgen --sha1 --namespace @url --name "github.com/catachresis-colloquium/git-the-bucket"
   ; The owner is part of the name, so part of the identity: record the owner
   ; that is true today, and re-derive if the repo ever moves.
   ;
@@ -33,7 +33,7 @@
   ; HOW TO CHOOSE: the primary clade reflects the project's core value
   ; proposition, not its implementation. A game written in Idris2 is `gm`.
   ; Set BOTH :primary and :primary-name, and make them agree; then set
-  ; :prefixed-name to "<primary>-{{REPO}}". `just validate-rsr` fails while
+  ; :prefixed-name to "<primary>-git-the-bucket". `just validate-rsr` fails while
   ; :primary is UNASSIGNED. That is deliberate: an unchosen clade must never
   ; look like a chosen one.
   ;
@@ -42,16 +42,16 @@
   ; OWNER's act; an agent must not do it.
   (identity
     :primary-forge github
-    :owner "{{OWNER}}"
-    :prefixed-name "UNASSIGNED-{{REPO}}")
+    :owner "catachresis-colloquium"
+    :prefixed-name "UNASSIGNED-git-the-bucket")
   (clade
     :primary UNASSIGNED
     :primary-name "UNASSIGNED"
     :secondary ()
-    :assigned "{{CURRENT_DATE}}"
+    :assigned "2026-10-28"
     :rationale "")
   (forges
-    :github "{{OWNER}}/{{REPO}}")
+    :github "catachresis-colloquium/git-the-bucket")
   ; :type is one of standalone monorepo monorepo-child inflated deflated hub
   ; satellite. A hub COORDINATES an ecosystem family; a satellite is
   ; coordinated by one and keeps :parent "" (parent names a monorepo parent,
@@ -59,14 +59,14 @@
   (lineage
     :type standalone
     :parent ""
-    :born "{{CURRENT_DATE}}"
+    :born "2026-10-28"
     :previous-names ()
     :instantiated-from "rsr-template-repo")
   ; :phase is one of reserved incubating active dormant merged superseded
   ; archived extinct. A repo created today has not proven anything yet.
   (status
     :phase incubating
-    :since "{{CURRENT_DATE}}"
+    :since "2026-10-28"
     :present #t
     :aliases ()
     :merged-into ""
@@ -74,18 +74,18 @@
     :successors ()
     :ended ""
     (history
-      (entry :phase incubating :since "{{CURRENT_DATE}}" :note "created from rsr-template-repo; clade not yet chosen; not yet registered")))
+      (entry :phase incubating :since "2026-10-28" :note "created from rsr-template-repo; clade not yet chosen; not yet registered")))
   ; :level is one of experimental alpha beta production lts (standards
   ; 1-formats/deed/vocabulary/maturity.adoc).
   (maturity
     :level experimental
-    :since "{{CURRENT_DATE}}")
+    :since "2026-10-28")
   ; Fill in what this repo IS and IS NOT, and the repos it relates to.
   ; :relationship is one of standard-source build-tooling validation-tooling
   ; signing-tooling verification-tooling minted-from registry.
   (ecosystem
-    :project "{{REPO}}"
-    :ecosystem "{{OWNER}}"
+    :project "git-the-bucket"
+    :ecosystem "catachresis-colloquium"
     :position-type "UNASSIGNED"
     :purpose "UNASSIGNED"
     :not ()

@@ -1,0 +1,81 @@
+# SPDX-License-Identifier: MPL-2.0
+# Hypatia rule sequencing and enable/disable matrix.
+#
+# Rules execute in the order listed below. When two modules produce findings
+# on the same path, meta/hypatia-meta-rules.toml resolves the clash.
+#
+# Format:
+#   [module.rule_type]
+#   enabled = true | false
+#   precedence = <integer>   # higher = wins clashes
+#   paths = ["<glob>", ...]  # optional path restriction
+#   min_severity = "info" | "warn" | "high" | "critical"  # findings below this are suppressed
+
+# ─── Structural drift (foundational, runs first) ───
+[module.structural_drift]
+enabled = true
+precedence = 100
+min_severity = "warn"
+
+[module.structural_drift.SD022]
+enabled = true
+precedence = 100
+paths = ["build/docs-seed/"]
+min_severity = "warn"
+
+# ─── Research extensions (workflow security advisories) ───
+[module.research_extensions]
+enabled = true
+precedence = 80
+min_severity = "info"
+
+[module.research_extensions.RE001]
+enabled = true
+precedence = 80
+min_severity = "info"
+
+[module.research_extensions.RE005]
+enabled = true
+precedence = 80
+min_severity = "info"
+
+[module.research_extensions.RE008]
+enabled = true
+precedence = 80
+min_severity = "info"
+
+# ─── Workflow audit (action pin verification) ───
+[module.workflow_audit]
+enabled = true
+precedence = 90
+min_severity = "high"
+
+[module.workflow_audit.wrong_sha_pin]
+enabled = true
+precedence = 90
+paths = [".github/workflows/"]
+min_severity = "high"
+
+# ─── Code-scanning (API-backed, runs last for cross-cutting findings) ───
+[module.code_scanning]
+enabled = true
+precedence = 70
+min_severity = "high"
+
+# ─── Dependabot (API-backed) ───
+[module.dependabot]
+enabled = true
+precedence = 60
+min_severity = "high"
+
+# ─── Secret-scanning (API-backed) ───
+[module.secret_scanning]
+enabled = true
+precedence = 50
+min_severity = "critical"
+
+# ─── Branch-protection (API-backed) ───
+[module.branch_protection]
+enabled = true
+precedence = 40
+min_severity = "high"

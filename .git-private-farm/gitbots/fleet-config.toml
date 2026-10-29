@@ -1,0 +1,89 @@
+# SPDX-License-Identifier: MPL-2.0
+# GitBot fleet configuration.
+#
+# This file configures which GitBot fleet members are enrolled for
+# report-backs in the fork-governance verdict grid, and what thresholds
+# each bot applies when assessing findings.
+
+[fleet]
+# Fleet reference (pinned commit of hyperpolymath/gitbot-fleet)
+fleet_ref = "e85b71bf139a61f956c7e0717a2912cd6e347cc5"
+
+# Panic-attack SHA for panicbot builds
+panic_attack_sha = "b689a74d2762a1c19839ae3fbd59b7fe5ef920ea"
+
+# ── Enrolled bots ────────────────────────────────────────────────────────
+
+[[bot]]
+name = "finishingbot"
+title = "finishingbot (release readiness)"
+enrolled = true
+reason = "Template default: enrol once the repository serves HTML"
+findings_threshold = 0
+report_format = "json"
+
+[[bot]]
+name = "glambot"
+title = "glambot (presentation quality)"
+enrolled = true
+reason = "Template default"
+findings_threshold = 0
+report_format = "json"
+
+[[bot]]
+name = "rhodibot"
+title = "rhodibot (RSR compliance)"
+enrolled = true
+reason = "Template default"
+findings_threshold = 0
+report_format = "json"
+
+[[bot]]
+name = "panicbot"
+title = "panicbot (panic-attack assail findings)"
+enrolled = true
+reason = "Integrated with static-analysis-gate panic-attack-assail job"
+findings_threshold = 0
+report_format = "json"
+scanner_source = "panic-attack"
+
+[[bot]]
+name = "ponsbot"
+title = "ponsbot (pons-asinorum deep recon findings)"
+enrolled = true
+reason = "Integrated with static-analysis-gate pons-asinorum scan"
+findings_threshold = 0
+report_format = "json"
+scanner_source = "pons-asinorum"
+
+# ── Not enrolled (capability-gated) ────────────────────────────────────
+
+[[bot]]
+name = "accessibilitybot"
+title = "accessibilitybot"
+enrolled = false
+reason = "Template default: enrol once the repository serves HTML"
+
+[[bot]]
+name = "cipherbot"
+title = "cipherbot"
+enrolled = false
+reason = "Template default: enrol once the repository implements cryptography"
+
+[[bot]]
+name = "echidnabot"
+title = "echidnabot"
+enrolled = false
+reason = "Template default: enrol once the repository carries proofs and an ECHIDNA engine is configured"
+
+[[bot]]
+name = "seambot"
+title = "seambot"
+enrolled = false
+reason = "Template default: enrol once a seam register exists at spec/seams/seam-register.json"
+
+[[bot]]
+name = "sustainabot"
+title = "sustainabot"
+enrolled = false
+reason = "Reserved fleet slot; no adapter exists"

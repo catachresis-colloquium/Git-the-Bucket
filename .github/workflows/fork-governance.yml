@@ -254,6 +254,7 @@ jobs:
             echo "| DEED syntax | \`${DEED_RESULT}\` |"
             echo "| K9-DEED conformance (L0–L2) | \`${K9_RESULT}\` |"
             echo "| Fleet report-backs (producer, not a lane) | \`${FLEET_RESULT}\` |"
+            echo "| Scanner findings (Hypatia, panic-attack, pons-asinorum, patch-bridge) | reported in static-analysis-gate |"
             echo ""
             echo "### gitbot-fleet report-backs on this head"
             echo ""
@@ -266,6 +267,12 @@ jobs:
             else
               echo "_No report-back artifact reached this job (fleet job: ${FLEET_RESULT}); every enrolled member renders orange in the grid._"
             fi
+            echo ""
+            echo "### Scanner findings"
+            echo ""
+            echo "Scanner results (Hypatia neurosymbolic scan, panic-attack assail, pons-asinorum deep recon, patch-bridge CVE triage) are deposited by the static-analysis-gate workflow run on this head into the `unified-findings` artifact. View them on the static-analysis-gate job's summary page."
+            echo ""
+            echo "_Scanner rows render complete in the fork-governance verdict grid once the static-analysis-gate run for this commit has deposited its unified-findings artifact._"
           } >> "$GITHUB_STEP_SUMMARY"
           if [ "$DEED_RESULT" != "success" ] || [ "$K9_RESULT" != "success" ]; then
             echo "::error::Fork governance failed (deed=${DEED_RESULT}, k9=${K9_RESULT})"

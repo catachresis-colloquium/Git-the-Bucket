@@ -1,0 +1,91 @@
+# SPDX-License-Identifier: MPL-2.0
+# Hypatia meta rules: conflict resolution between rule modules.
+#
+# When two rule modules produce findings on the same path, these meta rules
+# determine which finding is reported in the Hypatia verdict grid.
+#
+# Precedence order (higher wins):
+#   1. structural_drift (foundational, path-specific)
+#   2. workflow_audit (security-critical, workflow-scoped)
+#   3. research_extensions (advisory, workflow-scoped)
+#   4. code_scanning (cross-cutting, API-backed)
+#   5. dependabot (API-backed, supply chain)
+#   6. secret_scanning (API-backed, credentials)
+#   7. branch_protection (API-backed, access control)
+
+[clash_resolution]
+# Rule 1: More specific path match wins over less specific
+specificity_wins = true
+
+# Rule 2: Higher precedence module wins
+precedence_wins = true
+
+# Rule 3: Critical severity always reports regardless of module precedence
+critical_always_reports = true
+
+# Rule 4: Equal specificity, precedence, and severity → last-declared module wins
+last_write_wins = true
+
+# Rule 5: Duplicate findings (same rule, same path, same message) are deduped
+dedupe_duplicates = true
+
+# Rule 6: If module A's finding is superseded by module B's finding on the
+# same path, module A's finding is downgraded to "info" rather than dropped
+supersede_downgrade_to_info = true
+
+[[module_precedence]]
+module = "structural_drift"
+precedence = 100
+reason = "Foundational structural findings are the most path-specific"
+
+[[module_precedence]]
+module = "workflow_audit"
+precedence = 90
+reason = "Workflow security audit findings are security-critical"
+
+[[module_precedence]]
+module = "research_extensions"
+precedence = 80
+reason = "Research extensions are advisory recommendations"
+
+[[module_precedence]]
+module = "code_scanning"
+precedence = 70
+reason = "Code-scanning findings are cross-cutting API results"
+
+[[module_precedence]]
+module = "dependabot"
+precedence = 60
+reason = "Dependabot findings are supply-chain API results"
+
+[[module_precedence]]
+module = "secret_scanning"
+precedence = 50
+reason = "Secret-scanning findings are credential API results"
+
+[[module_precedence]]
+module = "branch_protection"
+precedence = 40
+reason = "Branch-protection findings are access-control API results"
+
+# ── Clash-specific overrides ─────────────────────────────────────────────
+
+# RE001 (harden-runner advisory) vs wrong_sha_pin (pin verification) on the
+# same workflow file: wrong_sha_pin wins because it's a concrete finding,
+# RE001 is advisory.
+[[clash_override]]
+path = ".github/workflows/"
+module_a = "research_extensions.RE001"
+module_b = "workflow_audit.wrong_sha_pin"
+winner = "workflow_audit.wrong_sha_pin"
+reason = "Concrete pin verification beats advisory harden-runner recommendation"
+
+# SD022 (stale src/<dir>/ reference) vs any other finding on build/docs-seed/:
+# SD022 is a documented structural false positive for this directory, always
+# wins on its own turf.
+[[clash_override]]
+path = "build/docs-seed/"
+module_a = "*"
+module_b = "structural_drift.SD022"
+winner = "structural_drift.SD022"
+reason = "SD022 is a documented structural false positive for build/docs-seed/"

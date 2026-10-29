@@ -7,5 +7,5 @@
 # do not delete it (the Aqua suite already covers shape; this covers load).
 
 @testset "smoke — package loads" begin
-    @test @isdefined {{PROJECT_NAME}}
+    @test @isdefined GitTheBucket
 end

@@ -143,6 +143,7 @@ jobs:
       - name: Publish badges/k9.json to the governance-badges branch
         env:
           GH_TOKEN: ${{ github.token }}
+          PUBLISH_BADGES: ${{ vars.PUBLISH_BADGES }}
           BADGE: ${{ runner.temp }}/k9-grid/badge.json
           BRANCH: governance-badges
           DEST: badges/k9.json
@@ -153,10 +154,35 @@ jobs:
             exit 1
           fi
           jq -e 'type == "object" and has("schemaVersion")' "$BADGE" >/dev/null
+          # Off unless asked, and an explicit `false` wins everywhere — the
+          # template included, which is how an owner stops the branch coming
+          # back rather than deleting it again. `archetypes/` is present only in
+          # a repository that has not been minted (the same marker
+          # check-template-conformance.sh and estate-rules use), so the template
+          # keeps its own badge while a child stays silent until it opts in.
+          publish=no
+          case "$PUBLISH_BADGES" in
+            true)  publish=yes ;;
+            false) publish=no ;;
+            *)     gh api "repos/$GITHUB_REPOSITORY/contents/archetypes" >/dev/null 2>&1 && publish=yes ;;
+          esac
+          if [ "$publish" = no ]; then
+            echo "::notice title=No badge branch::PUBLISH_BADGES=$PUBLISH_BADGES, so no $BRANCH branch is created. Publish the verdict badge with: gh variable set PUBLISH_BADGES --body true"
+            exit 0
+          fi
           content="$(base64 -w0 "$BADGE")"
           message="badges: K9 grid at ${GITHUB_SHA:0:12}"
+          # Publish only when the bytes change. A commit per push to main would
+          # put "$BRANCH had recent pushes" on the repository page for every
+          # merge — a pull-request banner on a branch nobody can merge into —
+          # and it says nothing the badge does not already say.
           if gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/$BRANCH" >/dev/null 2>&1; then
             sha="$(gh api "repos/$GITHUB_REPOSITORY/contents/$DEST?ref=$BRANCH" --jq .sha 2>/dev/null || true)"
+            current="$(gh api "repos/$GITHUB_REPOSITORY/contents/$DEST?ref=$BRANCH" --jq .content 2>/dev/null | tr -d '\n\r' || true)"
+            if [ -n "$current" ] && [ "$current" = "$content" ]; then
+              echo "badge unchanged — nothing published"
+              exit 0
+            fi
             jq -n --arg c "$content" --arg s "$sha" --arg b "$BRANCH" --arg m "$message" \
               '{message: $m, content: $c, branch: $b} + (if $s != "" then {sha: $s} else {} end)' > "$RUNNER_TEMP/put.json"
             gh api -X PUT "repos/$GITHUB_REPOSITORY/contents/$DEST" --input "$RUNNER_TEMP/put.json" >/dev/null
